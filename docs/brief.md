@@ -1,20 +1,35 @@
-# 拾讯 · 第一课，怎样从一批文章里选出五条
+# AI 玩意儿 · 第一课，怎样从一批文章里选出五条
 
 一位 AI 产品经理早上打开工作台，想在有限时间里决定今天值得试哪个新功能。第一版把“值得”拆成三个可观察的信号。它是否涉及我关注的主题？能否定位模型能力、价格或 API 的变化？能不能回到来源核对？
 
 ## 跟着一条文章读代码
 
-先在 [工作台](http://127.0.0.1:8787/brief) 点「这期简报是怎么选的？」，再打开「全部资讯」，选一篇你想跟进的文章。沿下面这条路径找出它入选或落选的原因。
+打开 [工作台](http://127.0.0.1:8787/brief)，先在「信息源」右侧点「筛选规则」，再打开「全部资讯」，选一篇你想跟进的文章。沿下面这条路径找出它入选或落选的原因。
 
 | 环节 | 在产品里观察什么 | 对应实现 |
 | --- | --- | --- |
 | 信息收集 | 某个站点今天是否读取成功？缓存和刚抓到的内容时间有何差异？ | 上游 [工具注册表](../app/agent/tool_registry.py) 传递当前会话身份，[RSS 适配器](../app/crawl/adapters/feeds.py) 每源最多取 50 条，[抓取策略](../config/crawl_policy.yaml) 设定 30 分钟缓存 |
 | 整理候选 | 发布日期早于 14 天的旧文章即使刚抓到也会被过滤。带有不同追踪参数的两个链接可能指向同一篇文章 | 新增 [collect](../app/agent/briefing.py) 解析发布时间，复用 [canonical_url](../app/crawl/cache.py) 规范链接，再按链接或标题去重 |
 | 召回 | 标题或摘要能否匹配勾选的主题？中英文叫法都会影响结果 | [TOPICS](../app/agent/briefing.py) 保留具体命中词和所在位置 |
-| 排序 | 同一来源能否占满五个位置？较早的官方发布有没有机会排在今天的评论前面？ | [rankBrief](../static/js/briefRank.js) 先排官方渠道，再补充其他来源。组内根据时效、命中位置、主题数量和发布信号排序。相同模型的不同平台公告可以分别入选 |
+| 排序 | 同一来源能否占满五个位置？较早的官方发布有没有机会排在今天的评论前面？ | [rankBrief](../static/js/briefRank.js) 先排官方渠道，再补充其他来源。组内根据时效、命中位置、主题数量、价格加权和发布信号排序。相同模型的不同平台公告可以分别入选 |
 | 学习 | 合上原文，能讲清原理、场景和局限吗？ | [工作台交互](../static/js/brief.js) 保存关注主题、收藏和知识卡，可将一张卡片导出为 Markdown |
 
-原项目的 [自定义定时任务](../app/agent/schedules/custom.py) 让模型规划最多四次只读调用，再生成中文报告。拾讯使用独立的简报入口，打开时并行读取固定订阅源，再在浏览器对同一批候选重排。规则和模板足以跑通这一版，便于复现每一次选择。上游的 [对话记忆](../app/agent/context_assembler.py) 管理对话上下文，工作台的学习记录保存在当前浏览器，按网页会话区分。
+原项目的 [自定义定时任务](../app/agent/schedules/custom.py) 让模型规划最多四次只读调用，再生成中文报告。「AI 玩意儿」使用独立的简报入口，打开时并行读取固定订阅源，再在浏览器对同一批候选重排。规则和模板足以跑通这一版，便于复现每一次选择。上游的 [对话记忆](../app/agent/context_assembler.py) 管理对话上下文，工作台的学习记录保存在当前浏览器，按网页会话区分。
+
+## 第二课，扩充来源和调整排序各解决什么问题
+
+在「信息源 → 筛选规则」里，用同一批资讯观察给价格线索加分前后的入选名次。这里有两个可独立验证的决定。
+
+1. **扩充来源**。加入 OpenRouter 公告、TechCrunch AI 和 Product Hunt。OpenRouter 链接须来自发布方域名，才标记官方。后两者用于发现线索。识别「半价」「half-price」「cheaper」时还会检查是否涉及模型或 AI，减少无关促销进入候选。
+2. **调整排序**。勾选「模型价格」时，相关候选在原分数上加 4 分。官方优先、同源分散和去重规则保持不变。取消关注模型价格会同时改变召回范围。要单独观察加权效果，应当保持关注不变，在「筛选规则」里对照两组结果。
+
+2027 年 1 月 1 日的本地运行记录中，10 个订阅源返回 330 条资讯，过滤时间和无效条目后剩 181 条，去重后有 180 条，其中 35 条命中默认关注。两次排序的 35 条候选相同。[OpenRouter 的批处理公告](https://openrouter.ai/blog/announcements/batch-api-update/)从前五之外升到第 2 位。这说明权重改变了展示顺序。要判断推荐质量有没有提高，还需要对新入选与被替换的文章分别标注。下一次抓取时，资讯和排名都会变化。
+
+## 中文阅读与核对
+
+[翻译逻辑](../app/agent/brief_translation.py)在本地批量翻译英文标题和 RSS 摘要，保留英文原文。对型号和价格等片段使用占位符，译文无法完整还原标记时显示原文。机翻可能误译开放条件、数量关系等细节，请用「原文」切换对照，或点「阅读原文」查看完整公告。搜索支持中英文，排序依据原始标题和摘要。知识卡内容由你填写，不会发给翻译服务。
+
+[安装脚本](../scripts/install_brief_translation.py)将 [Argos 英译中 1.9](https://argos-net.com/v1/translate-en_zh-1_9.argosmodel) 放到 `DATA_DIR` 下。模型文件不随仓库分发。原模型 OPUS-MT 由 Jörg Tiedemann 和 Santhosh Thottingal 等人开发，参见 *OPUS-MT — Building open translation services for the World*（EAMT 2020），采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
 
 ## 做一次自己的检索实验
 
@@ -50,5 +65,16 @@
 <summary>查看答案和下一步验证</summary>
 
 选 B。先看信息源是否全部读取成功，再抽查已关注厂商的定价页。如果定价页有变化，回到「全部资讯」查原文。有文章却没入选就检查摘要和同义词。如果没有对应文章就需要补充来源。要回答具体哪一天改价，还需要可比的历史定价记录。
+
+</details>
+
+## 视觉素材
+
+[星星、云朵与发芽团子](../static/brief-friends.png)由内置 imagegen 工具生成，使用透明背景。页面中的渐变、星光、导航与卡片由 CSS 绘制。
+
+<details>
+<summary>查看角色插画的生成提示词</summary>
+
+Use case: stylized-concept. Create ONE isolated 3D mascot group illustration for a premium friendly AI reading app. True transparent background, very wide 2.6:1 panoramic landscape composition. Three unique adorable designer art toys are standing together in a tightly spaced little group, entirely visible with all feet, each playfully attentive. Hero center is a larger fluffy sky-blue cloud puff creature with 4 soft lobes, blush cheeks, tiny navy smiling mouth and two BIG oval ivory eyes with glossy dark pupils, wearing cream over-ear headphones with a little butter-yellow star on one side, holding an open pale violet book low in front with tiny mitten paws. At its left, a shorter sunny mango-yellow plump rounded five-point star creature wearing thin round dark brown spectacles, smiling with tiny black dot eyes, holding a small silver laptop. At right, a smaller pink round mochi creature with two little green sprout leaves on its head and glossy dark bead eyes, tiny smile, holding a small red-rimmed magnifying glass. Tiny stubby feet, plush soft velvety flocked fabric surface with tactile micro-fuzz, smooth pillowy volumetric forms, bright rich candy colors, subtly shaded edges, high-end studio product photography of handcrafted soft toys, gentle warm key light at upper left. Well-designed simple, joyful, memorable, collectable; angled slightly inward, the three characters on the same baseline with a little overlap, filling the width. Composition should be very wide and short with small margin around subject. Include tiny soft contact shadows immediately underneath their feet on transparent alpha. No background or backdrop, no floor, no checkerboard, no scenery, no text, no letters, no logos, no UI, no decoration around them. Only the cutout of three friends.
 
 </details>

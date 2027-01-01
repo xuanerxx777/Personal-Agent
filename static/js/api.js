@@ -164,7 +164,7 @@ async function turnRequest(path, json) {
 }
 
 export const api = {
-  brief: () => request("/api/brief", { timeout: 45000 }),
+  brief: () => request("/api/brief", { timeout: 70000 }),
   schedules: () => request("/api/schedules"),
   schedule: (id) => request(`/api/schedules/${enc(id)}`),
   scheduleRuns: (id) => request(`/api/schedules/${enc(id)}/runs?limit=30`),

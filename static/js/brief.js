@@ -1,8 +1,7 @@
 import { $, h, icon } from "./core.js?v=__APP_VERSION__";
 import { api } from "./api.js?v=__APP_VERSION__";
 import { ensureSession, sessionReady } from "./identity.js?v=__APP_VERSION__";
-import { rankBrief, nextAction, whyRead } from "./briefRank.js?v=__APP_VERSION__";
-import { landscape } from "./landscape.js?v=__APP_VERSION__";
+import { rankBrief, nextAction, whyRead, priceWeight } from "./briefRank.js?v=__APP_VERSION__";
 
 const sections = {
   today: ["今日简报", "sunrise"],
@@ -11,6 +10,9 @@ const sections = {
   notes: ["知识卡", "book"],
 };
 const brands = {
+  "OpenRouter": ["OR", "#e8e3ff", "#6d4dcb"],
+  "TechCrunch": ["TC", "#daf8e7", "#008343"],
+  "Product Hunt": ["P", "#fe6440", "#fff"],
   "AWS": ["AW", "#fff1d8", "#89500f"],
   "OpenAI": ["O", "#e3eee8", "#23533f"],
   "Google AI": ["G", "#e8effe", "#3364ce"],
@@ -25,7 +27,7 @@ let page = "today";
 let source = "";
 let busy = false;
 let storageKey;
-let preferences = { interests: defaults, saved: {}, notes: {} };
+let preferences = { language: "zh", interests: defaults, saved: {}, notes: {} };
 let messageTimer;
 
 const button = (text, symbol, action, style = "tool") =>
@@ -91,7 +93,7 @@ function navigation() {
   const counts = { saved: count(preferences.saved), notes: count(preferences.notes) };
   $("nav").replaceChildren(...Object.entries(sections).map(([key, [name, symbol]]) => {
     const entry = button(name, symbol, () => navigate(key), "");
-    if (page === key && !source) entry.setAttribute("aria-current", "page");
+    if (page === key) entry.setAttribute("aria-current", "page");
     if (counts[key]) entry.append(h("small", { text: counts[key] }));
     return entry;
   }));
@@ -141,6 +143,21 @@ function showTopics() {
   showDialog("我的关注", list, h("p", { class: "help", id: "topicHint", text: coverage() || "选择主题后，精选会立即更新。" }));
 }
 
+function comparePrices(selected) {
+  if (!preferences.interests.includes("模型价格")) return [];
+  const baseline = rankBrief(snapshot, preferences.interests, 0).selected;
+  const position = (items, url) => {
+    const i = items.findIndex(a => a.url === url);
+    return i < 0 ? "未入选" : "第 " + (i + 1) + " 名";
+  };
+  const prices = selected.filter(a => a.topic === "模型价格");
+  const results = prices.map(a => row(a.source + " · " + display(a, "title"),
+    position(baseline, a.url) + " → " + position(selected, a.url)));
+  return [h("h3", { text: "价格加权有什么影响？" }),
+    para("用同一批资讯比较排名。左侧不加分，右侧给价格线索加 " + priceWeight + " 分。"),
+    ...(results.length ? results : [para("本期加权后仍没有价格类资讯入选。")])];
+}
+
 function pipeline() {
   const { matched, selected } = rankBrief(snapshot, preferences.interests);
   const total = snapshot.sources.reduce((sum, feed) => sum + feed.count, 0);
@@ -154,8 +171,10 @@ function pipeline() {
     row("按链接和标题去重后", snapshot.articles.length),
     row("命中关注主题", matched),
     row("本期精选", selected.length),
-    para("优先展示来自 OpenAI、Google AI、AWS 和 GitHub 官方渠道的相关条目。相同主题和模型版本已被官方覆盖时，跳过匹配到的二手报道。不同平台的开放条件可能不同，分别保留。"),
-    para("组内按规则计分。标题命中 4 分，仅摘要命中 2 分。发布、预览或停用等信号加 3 分。近 3 天加 3 分，4 至 7 天加 2 分。多命中一个主题加 1 分，最多加 2 分。同分优先新文章。每组先从每源选至多 2 条，再补足名额。"),
+    ...comparePrices(selected),
+    h("h3", { text: "排序规则" }),
+    para("优先展示来自 OpenAI、Google AI、AWS、OpenRouter 和 GitHub 官方渠道的相关条目。相同主题和模型版本已被官方覆盖时，跳过匹配到的二手报道。不同平台的开放条件可能不同，分别保留。"),
+    para("组内按规则计分。标题命中 4 分，仅摘要命中 2 分。关注模型价格时，匹配该主题的文章加 " + priceWeight + " 分。发布、预览或停用等信号加 3 分。近 3 天加 3 分，4 至 7 天加 2 分。多命中一个主题加 1 分，最多加 2 分。同分优先新文章。每组先从每源选至多 2 条，再补足名额。"),
     h("h3", { text: "本期信息源" }), ...feeds,
     para("每个源最多读取最近 50 篇，缓存 30 分钟。点来源名称可查看订阅地址。"),
     h("footer", {}, [button("按时间查看候选", "layers", () => {
@@ -202,11 +221,12 @@ function editNote(article) {
   const read = () => Object.fromEntries(fields.map(([key]) => [key, inputs[key].value.trim()]));
   const download = button("导出 Markdown", "download", () => {
     const values = read();
-    const lines = ["# " + article.title, "[" + article.source + "](" + article.url + ") · " + article.published.slice(0, 10),
+    const lines = ["# " + display(article, "title"), "[" + article.source + "](" + article.url + ") · " + article.published.slice(0, 10),
       "## 核对重点", nextAction(article)];
+    if (article.title_zh && preferences.language === "zh") lines.splice(1, 0, article.title);
     for (const [key, label] of fields) lines.push("## " + label, values[key]);
     const url = URL.createObjectURL(new Blob([lines.join("\n\n")], { type: "text/markdown;charset=utf-8" }));
-    const a = h("a", { href: url, download: "拾讯-" + article.title.slice(0, 36).replace(/[\\/:*?"<>|]/g, "") + ".md" });
+    const a = h("a", { href: url, download: "AI 玩意儿-" + display(article, "title").slice(0, 36).replace(/[\\/:*?"<>|]/g, "") + ".md" });
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "secondary");
@@ -219,7 +239,7 @@ function editNote(article) {
     const values = read();
     if (!Object.values(values).some(Boolean)) {
       hint.textContent = "请至少填写一项。";
-      inputs.question.focus();
+      inputs.principle.focus();
       return;
     }
     const updated = { ...values, article, updated: Date.now() };
@@ -228,38 +248,56 @@ function editNote(article) {
       toast(isComplete(updated) ? "已完成一张知识卡" : "知识卡草稿已保存");
     }
   };
-  showDialog("知识卡", h("h3", {}, [link(article.url, article.title)]), para(nextAction(article)), form);
+  showDialog("知识卡", h("h3", {}, [link(article.url, display(article, "title"))]), para(nextAction(article)), form);
 }
 
 function isComplete(note) {
   return Boolean(note?.principle?.trim() && note.scenario?.trim() && note.limits?.trim());
 }
 
+function display(item, key) {
+  return preferences.language === "zh" && item[key + "_zh"] || item[key];
+}
+
+// Bring older bookmarks up to date without replacing the saved source or the user's notes.
+function withTranslation(item) {
+  const current = snapshot.articles.find(a => a.url === item.url && a.title === item.title);
+  if (!current) return item;
+  return { ...item, title_zh: current.title_zh || item.title_zh,
+    snippet_zh: (current.snippet === item.snippet && current.snippet_zh) || item.snippet_zh };
+}
+
 function articleCard(item) {
   const note = preferences.notes[item.url];
   const bookmarked = Boolean(preferences.saved[item.url]);
-  const bookmark = button("", "bookmark", () => toggleSaved(item));
+  const bookmark = button("", "bookmark", () => toggleSaved(item), "bookmark");
   bookmark.title = bookmarked ? "从稍后阅读移除" : "加入稍后阅读";
   bookmark.setAttribute("aria-label", bookmark.title);
   bookmark.setAttribute("aria-pressed", String(bookmarked));
   const original = link(item.url, "阅读原文");
   original.append(icon("upRight"));
+  const topic = item.topic || Object.keys(item.hits)[0];
   const card = h("article", { class: "article" }, [
     h("div", { class: "meta" }, [
       badge(item.source), h("strong", { text: item.source }),
+      item.official && h("span", { class: "verified" }, [icon("check"), "官方"]),
       h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
-      item.official && h("span", { class: "verified", text: "官方" }),
-      item.topic && h("span", { class: "tag", text: item.topic }), bookmark,
+      topic && h("span", { class: "tag", dataset: { topic }, text: topic }), bookmark,
     ]),
-    h("h3", {}, [link(item.url, item.title)]),
+    h("h3", {}, [link(item.url, display(item, "title"))]),
   ]);
   if (page === "notes") {
     card.append(para(note.principle || note.scenario || note.limits, "excerpt"));
   } else {
-    if (item.snippet) card.append(para(item.snippet, "excerpt"));
+    if (item.snippet) card.append(para(display(item, "snippet"), "excerpt"));
+    if (preferences.language === "zh" && item.translation_incomplete) {
+      card.append(para("部分内容未能可靠翻译，已保留原文。"));
+    }
     if (page === "today") {
-      card.append(h("p", { class: "reason" }, [h("b", { text: "推荐理由" }), whyRead(item)]));
-      card.append(h("p", { class: "task" }, [h("b", { text: "下一步" }), nextAction(item)]));
+      card.append(h("div", { class: "tips" }, [
+        h("p", { class: "reason" }, [h("b", {}, [icon("sun"), "推荐理由"]), whyRead(item)]),
+        h("p", { class: "task" }, [h("b", {}, [icon("target"), "下一步"]), nextAction(item)]),
+      ]));
     }
   }
   card.append(h("div", { class: "actions" }, [original,
@@ -270,33 +308,35 @@ function articleCard(item) {
 function learning(selected) {
   const done = selected.filter(item => isComplete(preferences.notes[item.url])).length;
   const panel = $("learning");
-  panel.replaceChildren(h("h2", { text: "本期学习" }),
-    row("完整知识卡", done + " / " + selected.length),
+  panel.replaceChildren(h("div", { class: "panel-head" }, [
+    h("h2", { text: "学习进度" }), icon("book"),
+  ]),
+    h("div", { class: "stat" }, [h("strong", { text: done }), " / " + selected.length + " 张知识卡"]),
     h("div", { class: "progress" }, selected.map((_, i) => h("span", { class: i < done ? "done" : "" }))),
-    para(done ? "已有 " + done + " 条更新被你写成了知识卡。" : "挑一条更新，用自己的话讲清原理、适用场景和局限。"));
+    para(done ? "已有 " + done + " 条更新被你写成了知识卡。" : "选一条感兴趣的更新，写下它的原理、适用场景和局限。"));
 }
 
-function list() {
-  const { selected } = rankBrief(snapshot, preferences.interests);
+function list({ selected } = rankBrief(snapshot, preferences.interests)) {
   let articles = selected;
   let heading = "为你精选";
   let empty = "当前主题下暂无更新，试试添加其他关注主题。";
   if (page === "all") {
     const query = $("search").value.trim().toLowerCase();
     articles = snapshot.articles.filter(a => (!source || source === a.source)
-      && [a.title, a.snippet, a.source, ...Object.keys(a.hits)].join(" ").toLowerCase().includes(query));
+      && [a.title, a.title_zh, a.snippet, a.snippet_zh, a.source, ...Object.keys(a.hits)].join(" ").toLowerCase().includes(query));
     heading = "最新发布";
     empty = "没有找到匹配的文章。";
   } else if (page === "saved") {
-    articles = Object.values(preferences.saved).reverse();
+    articles = Object.values(preferences.saved).reverse().map(withTranslation);
     heading = "已收藏";
     empty = "点击文章右上角的书签，就能留到稍后阅读。";
   } else if (page === "notes") {
-    articles = Object.values(preferences.notes).sort((a, b) => b.updated - a.updated).map(note => note.article);
+    articles = Object.values(preferences.notes).sort((a, b) => b.updated - a.updated).map(note => withTranslation(note.article));
     heading = "最近记录";
     empty = "在感兴趣的文章下点「写知识卡」，记下自己的理解。";
   }
-  $("section").textContent = heading + (articles.length ? " · " + articles.length : "");
+  $("section").replaceChildren(heading);
+  if (articles.length) $("section").append(h("small", { text: articles.length }));
   $("results").replaceChildren(...articles.map(articleCard));
   if (!articles.length) {
     const offline = !snapshot.sources.some(feed => feed.status === "ok");
@@ -323,8 +363,9 @@ function render() {
   if ($("topicHint")) $("topicHint").textContent = message || "选择主题后，精选会立即更新。";
   $("title").textContent = source || sections[page][0];
   const ok = snapshot.sources.filter(s => s.status === "ok").length;
+  const ranking = rankBrief(snapshot, preferences.interests);
   const intro = {
-    today: ok + " 个信息源 · 近 " + snapshot.window_days + " 天共 " + snapshot.articles.length + " 条候选",
+    today: "从 " + ok + " 个信息源的 " + snapshot.articles.length + " 条资讯中，为你精选 " + ranking.selected.length + " 条",
     all: "近 " + snapshot.window_days + " 天的文章，按发布时间排列",
     saved: "留给自己，稍后细读。",
     notes: "用自己的话讲清原理、适用场景和局限。",
@@ -333,8 +374,13 @@ function render() {
   $("searchBox").hidden = page !== "all";
   $("pipeline").hidden = !snapshot.as_of;
   $("refresh").disabled = busy;
-  $("refresh").lastChild.textContent = busy ? "读取中" : "刷新";
-  list();
+  $("refresh").title = busy ? "读取中" : "刷新简报";
+  const chinese = preferences.language === "zh";
+  $("chinese").setAttribute("aria-pressed", String(chinese));
+  $("original").setAttribute("aria-pressed", String(!chinese));
+  $("translationStatus").textContent = chinese && snapshot.translation === "missing"
+    ? "未安装本地翻译模型，暂时显示原文。安装步骤见 README。" : "";
+  list(ranking);
 }
 
 async function load() {
@@ -374,11 +420,18 @@ async function load() {
 }
 
 document.querySelectorAll("[data-icon]").forEach(el => el.replaceWith(icon(el.dataset.icon)));
-landscape($("landscape"));
-$("date").textContent = dateText(new Date(), { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+$("find").onclick = () => {
+  navigate("all");
+  $("search").focus();
+};
+$("chinese").onclick = () => save({ language: "zh" });
+$("original").onclick = () => save({ language: "original" });
+const today = new Date();
+$("date").textContent = dateText(today, { year: "numeric", month: "long", day: "numeric" })
+  + "  ·  " + dateText(today, { weekday: "long" });
 $("pipeline").onclick = pipeline;
 $("refresh").onclick = load;
-$("search").oninput = list;
+$("search").oninput = () => list();
 $("mobileTopics").onclick = showTopics;
 $("close").onclick = () => $("dialog").close();
 $("reset").onclick = () => save({ interests: defaults });

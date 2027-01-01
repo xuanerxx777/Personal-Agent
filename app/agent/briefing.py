@@ -11,6 +11,7 @@ from time import monotonic
 from fastapi import APIRouter
 
 from app.agent import tool_registry
+from app.agent.brief_translation import translate_articles
 from app.crawl.cache import canonical_url
 from app.crawl.errors import CrawlError
 from app.crawl.http import public_url
@@ -22,23 +23,27 @@ FEEDS = {
     "Google AI": "https://blog.google/technology/ai/rss/",
     "AWS": "https://aws.amazon.com/about-aws/whats-new/recent/feed/",
     "GitHub": "https://github.blog/changelog/feed/",
+    "OpenRouter": "https://openrouter.ai/announcements/feed.xml",
     "Hugging Face": "https://huggingface.co/blog/feed.xml",
+    "TechCrunch": "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "Product Hunt": "https://www.producthunt.com/feed",
     "量子位": "https://www.qbitai.com/feed",
     "爱范儿": "https://www.ifanr.com/feed",
 }
 PUBLISHERS = {
     "OpenAI": "openai.com", "Google AI": "blog.google",
     "AWS": "aws.amazon.com", "GitHub": "blog.github.com",
+    "OpenRouter": "openrouter.ai",
 }
 TOPICS = {
     "模型能力": r"大模型|模型发布|开源模型|语言模型|推理模型|\b(?:llms?|models|gemini|gemma|claude|grok|gpt|qwen|deepseek|llama|kimi|mistral|nova\s+\d|glm|lfm\d+)\b",
-    "模型价格": r"降价|涨价|调价|定价|计费|价格调整|每百万|\b(?:pric(?:e|es|ing)|cheaper|cost reduction|per (?:million|1M) tokens)\b",
+    "模型价格": r"降价|涨价|调价|定价|计费|价格调整|每百万|半价|\b(?:half[- ]price|pric(?:e|es|ing)|cheaper|cost reduction|per (?:million|1M) tokens)\b",
     "API 更新": r"接口更新|上下文窗口|调用限额|函数调用|\b(?:apis?|sdk|function calling|context window|rate limits?|token limits?)\b",
     "智能体": r"智能体|多代理|\b(?:agents?|agentic|copilot|mcp|automations?)\b|自动化",
     "搜索与检索": r"检索|知识库|向量库|搜索|知识图谱|搜推|\b(?:search|rag|retrieval|embeddings?|rerank\w*)\b",
     "多模态": r"多模态|文生图|文生视频|图像生成|视频生成|AI\s*(?:视频|短剧|绘画|动画|音乐)|语音合成|\b(?:multimodal|sora|image generation|video generation|text[- ]to[- ]speech)\b",
 }
-AI_CONTEXT = r"大模型|智能体|推理|语言模型|模型|豆包|千问|多模态|\b(?:ai|bedrock|chatgpt|copilot|sagemaker|llm|tokens?|codex|openai|anthropic)\b"
+AI_CONTEXT = r"大模型|智能体|推理|语言模型|模型|豆包|千问|多模态|\b(?:ai|bedrock|chatgpt|copilot|sagemaker|llm|tokens?|codex|openai|anthropic|openrouter|inference)\b"
 
 
 def _published(value):
@@ -73,6 +78,8 @@ def _article(row, source, now):
         return None
     snippet = _plain(row.get("snippet")).split("#欢迎关注")[0].strip()
     snippet = re.split(r"The post .* appeared first on", snippet)[0].strip()
+    if source == "Product Hunt":
+        snippet = re.sub(r"\s*Discussion\s*\|\s*Link\s*$", "", snippet)
     if snippet == title:
         snippet = ""
     official = source in PUBLISHERS and host == PUBLISHERS[source]
@@ -92,10 +99,17 @@ def _article(row, source, now):
     if "模型能力" not in hits and not re.search(AI_CONTEXT, title + " " + snippet[:220], re.I | re.ASCII):
         hits.pop("模型价格", None)
         hits.pop("API 更新", None)
+    # Keep short sentences intact for the translation model.
+    if len(snippet) > 220:
+        ends = list(re.finditer(r"[。！？]|[.!?](?=\s)", snippet[:220]))
+        if ends and ends[-1].end() >= 75:
+            snippet = snippet[:ends[-1].end()]
+        else:
+            snippet = snippet[:220].rsplit(" ", 1)[0].rstrip() + "…"
     return {
         "url": url, "title": title, "source": source,
         "published": published.isoformat(), "official": official,
-        "snippet": snippet[:220] + ("…" if len(snippet) > 220 else ""),
+        "snippet": snippet,
         "hits": hits,
     }
 
@@ -136,4 +150,6 @@ def _fetch(url):
 @router.get("")
 async def briefing():
     results = await asyncio.gather(*(asyncio.to_thread(_fetch, url) for url in FEEDS.values()))
-    return {"data": collect(dict(zip(FEEDS, results)), datetime.now(timezone.utc))}
+    data = collect(dict(zip(FEEDS, results)), datetime.now(timezone.utc))
+    data["translation"] = await asyncio.to_thread(translate_articles, data["articles"])
+    return {"data": data}

@@ -7,7 +7,9 @@ function modelNames(title) {
 }
 
 // Keep separate platform announcements: availability on one platform does not imply access on another.
-export function rankBrief(snapshot, interests) {
+export const priceWeight = 4;
+
+export function rankBrief(snapshot, interests, weight = priceWeight) {
   const candidates = [];
   for (const article of snapshot.articles) {
     const matches = Object.keys(article.hits).filter(topic => interests.includes(topic));
@@ -17,7 +19,8 @@ export function rankBrief(snapshot, interests) {
     const age = (Date.parse(snapshot.as_of) - Date.parse(article.published)) / 86400000;
     const freshness = age <= 3 ? 3 : age <= 7 ? 2 : 0;
     const announcement = rollout.test(article.title);
-    const score = (titleHit ? 4 : 2) + freshness + (announcement ? 3 : 0)
+    const pricingBonus = matches.includes("模型价格") ? weight : 0;
+    const score = (titleHit ? 4 : 2) + freshness + (announcement ? 3 : 0) + pricingBonus
       + Math.min(2, matches.length - 1);
     candidates.push({ ...article, topic, score, announcement });
   }
@@ -54,6 +57,9 @@ const tasks = {
 
 export function nextAction(article) {
   const topic = article.topic || Object.keys(article.hits)[0];
+  if (topic === "模型价格" && /batch api/i.test(article.title)) {
+    return "选一个可以延迟完成的任务，用相同的输入输出量对比批处理和实时调用的费用。";
+  }
   if (topic === "模型价格" || topic === "API 更新") return tasks[topic];
   if (/private preview|early access|gated preview|内测|限量/i.test(article.title + " " + article.snippet)) {
     return "查清哪些账号可以申请、从哪个入口使用，再写下一个暂时无法覆盖的场景。";
@@ -68,6 +74,9 @@ export function whyRead(article) {
   const hit = article.hits[article.topic];
   const signal = hit.where + "提到「" + hit.term + "」。";
   if (!article.official) return signal + "这是一条补充线索，能力和开放条件还需核对官方文档。";
+  if (article.topic === "模型价格" && /half[- ]price|半价/i.test(hit.term)) {
+    return hit.where + "提到半价推理，值得核对哪些模型和调用方式能享受优惠。";
+  }
   if (article.topic === "模型价格") return signal + "可从发布方核对计费口径和适用范围。";
   if (article.topic === "API 更新") return signal + "适合确认开发者能否直接调用这项能力。";
   if (article.source === "AWS" || article.source === "GitHub") return signal + "可核对它在 " + article.source + " 上的开放范围。";

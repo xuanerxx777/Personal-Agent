@@ -63,3 +63,48 @@ def test_pricing_requires_model_context_and_official_link():
     assert not unrelated["hits"]
     assert valid["official"] and set(valid["hits"]) == {"模型价格", "API 更新"}
     assert not external["official"]
+
+
+def test_half_price_inference_is_official_only_on_publisher_domain():
+    now = datetime.now(timezone.utc)
+    rows = [
+        {"title": "Half-price inference", "url": "https://openrouter.ai/blog/new"},
+        {"title": "Half price Batch API for AI", "url": "https://other.example/news"},
+        {"title": "Half-price storage", "url": "https://openrouter.ai/blog/other"},
+    ]
+    for row in rows:
+        row["published_at"] = now.isoformat()
+    official, external, unrelated = briefing.collect({"OpenRouter": {"items": rows}}, now)["articles"]
+    assert official["official"] and official["hits"]["模型价格"]["term"] == "Half-price"
+    assert not external["official"] and "模型价格" in external["hits"]
+    assert not unrelated["hits"]
+
+
+def test_translation_protects_identifiers_and_rejects_lost_or_repeated_values():
+    from app.agent.brief_translation import _prepare, _restore
+
+    text, terms = _prepare("GPT-4.1 costs $0.15 per 1M tokens on EC2.")
+    assert text == "X1 costs X2 per X3 tokens on X4."
+    assert _restore("X4 上 X1 每 X3 Token 收费 X2.", terms) == "EC2 上 GPT-4.1 每 1M Token 收费 $0.15。"
+    assert _restore("X1 仅需 X2", terms) is None
+    assert _restore("X1、X2、X2、X4", terms) is None
+
+
+def test_translation_is_additive_and_recovers_without_a_model(monkeypatch, tmp_path):
+    from collections import OrderedDict
+    from app.agent import brief_translation as mt
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    item = {"title": "New AI model", "snippet": "中文摘要"}
+    assert mt.translate_articles([item]) == "missing"
+    assert item == {"title": "New AI model", "snippet": "中文摘要"}
+    folder = tmp_path / "translate-en_zh-1_9" / "model"
+    folder.mkdir(parents=True)
+    (folder / "model.bin").touch()
+    monkeypatch.setattr(mt, "_cache", OrderedDict())
+    monkeypatch.setattr(mt, "_batch", lambda pending, folder: mt._cache.update({"New AI model": "新模型"}))
+    assert mt.translate_articles([item]) == "ready"
+    assert item == {"title": "New AI model", "title_zh": "新模型", "snippet": "中文摘要"}
+    missing = {"title": "Other update", "snippet": ""}
+    assert mt.translate_articles([missing]) == "partial"
+    assert missing["translation_incomplete"] and "title_zh" not in missing
