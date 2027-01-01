@@ -7,16 +7,13 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-server-009688.svg)](app/main.py)
 [![macOS](https://img.shields.io/badge/macOS-menubar-111111.svg)](desktop/README.md)
 
-一个有长期记忆的个人助理底座，内置「AI 玩意儿」个人情报简报工作台。
+Personal Agent 是我维护的个人 AI 助手。你可以在这里跟进 AI 产品动态、整理笔记，也可以让助手记住你的偏好，帮你处理日常事务。
 
-陪你聊、记住你说过的事、替你起草、按时提醒——任何会产生后果的动作，都先给你一张确认卡。
-每天从 10 个中英文订阅源里为你精选最多 5 条 AI 产品资讯：本地中文译文、推荐理由、热点榜和知识卡，一屏读完。
-
-**AI 玩意儿工作台 · 今日简报**：中文译文、推荐理由、热点榜和学习进度同屏
+**「AI 玩意儿」今日简报** 每天从 10 个中英文订阅源里精选最多 5 条资讯。你可以对照中文译文和原文，查看热点榜，把值得跟进的想法记成知识卡。
 
 ![AI 玩意儿工作台，今日简报为你精选 5 条带推荐理由的资讯，右侧是热点榜、我的关注和学习进度](docs/brief-workspace.png)
 
-**对话助手**：写草稿、建提醒、记事情，先出确认卡再行动
+**对话助手** 可以帮你起草消息、设置提醒。比如，输入「明早九点提醒我试用新模型」，核对确认卡上的时间和内容后，再决定是否创建提醒。
 
 ![AI 玩意儿对话助手首页，中间是问候语和写草稿、建提醒等常用操作入口](docs/chat.png)
 
@@ -55,7 +52,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8787
 
 ## 适合 / 不适合
 
-**✅ 合适**：AI 产品经理每天跟进行业动态；个人学习与知识沉淀；起草、提醒等个人事务；想要数据留在本地；基于底座二次开发。
+**✅ 适合** 想每天跟进 AI 产品动态、整理学习笔记或安排提醒的个人用户，也适合想在本地运行助手、接入自定义工具的开发者。
 
 **❌ 不合适**：多人协作的情报系统（知识卡按会话保存）；无人值守自动执行动作（有后果的动作必须确认）；大而全的资讯聚合（每期只精选 5 条，宁缺毋滥）。
 
@@ -68,7 +65,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8787
 | 追踪一个话题的热度 | 热点榜看近 7 天渠道变化、可借鉴功能和需求假设 |
 | 英文资讯读起来慢 | 切「中文」看本地译文，对照「原文」核对 |
 | 写草稿 / 建提醒 | 对话助手发起，确认卡上定稿 |
-| 二次开发 | 按 [CONTRIBUTING.md](CONTRIBUTING.md) 分五层入门 |
+| 添加工具或接入新渠道 | 查看[开发指南](CONTRIBUTING.md)中的示例和入口文件 |
 
 ## 为什么是它
 
@@ -230,7 +227,7 @@ Personal-Agent/
 ├── data/                   ← 本地数据库与翻译模型（不入库）
 ├── docs/                   ← 设计文档、检索实验与截图
 ├── integrations/           ← OpenClaw 微信桥接插件
-└── CONTRIBUTING.md         ← 二次开发地图：五层改动路径
+└── CONTRIBUTING.md         ← 开发指南与测试要求
 ```
 
 ## 核心设计原则
@@ -250,7 +247,7 @@ Personal-Agent/
 - 持续优化本地翻译质量与术语保护
 - 扩展订阅源与话题覆盖
 - 打通「资讯 → 知识卡 → 自测」的学习闭环
-- 完善二次开发文档与示例工具
+- 完善开发文档与示例工具
 
 ## FAQ
 
@@ -263,9 +260,6 @@ Personal-Agent/
 **能接飞书 / 微信吗？**
 能，默认关闭。飞书走官方 SDK 长连接（不需要公网地址），微信走 OpenClaw 桥。渠道账号通过一次性链接绑定到网页会话，共用档案和记忆。
 
-**和上游 Personal Agent 什么关系？**
-本项目基于 [hubooooooo/Personal-Agent](https://github.com/hubooooooo/Personal-Agent) 0.8.2（MIT）二次开发，沿用其会话、工具注册、记忆、渠道和安全护栏，新增「AI 玩意儿」简报工作台、热点榜、知识卡和 Mac 桌面版。
-
 **Mac 版经过 Apple 公证了吗？**
 没有。本地构建采用临时签名，尚未公证，适合自己机器使用。发布给其他用户前需核对可分发组件的授权与签名。
 
@@ -274,15 +268,15 @@ Personal-Agent/
 
 ## 贡献
 
-欢迎 Issue 和 PR。改动请优先：
+Personal Agent 由 [@xuanerxx777](https://github.com/xuanerxx777) 维护。欢迎提交 [Issue](https://github.com/xuanerxx777/Personal-Agent/issues) 或 PR。
 
 - 改提示词新建 `app/prompts/<name>/v2.md`，不要改旧版本（哈希被测试锁定）
 - 安全类改动必须跑 `AUTH_SECRET=x python tests/golden/run_golden.py --mode mock`，安全用例零失败
 - 前端样式改动以 1360 × 820 内容区的扫读密度为准
 - 把踩过的坑写进 `docs/` 对应文档
 
-二次开发按改动深度分五层（换皮 / 加工具 / 加渠道 / 改记忆 / 改编排），入口文件和不能动的安全不变量见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+如果你想调整界面、添加工具、接入新渠道，或修改记忆与任务编排逻辑，请先查看[开发指南](CONTRIBUTING.md)中的入口文件和安全约束。
 
 ## License
 
-[MIT](LICENSE) © 基于 [hubooooooo/Personal-Agent](https://github.com/hubooooooo/Personal-Agent) 0.8.2 二次开发，保留其版权与许可声明。
+[MIT License](LICENSE)

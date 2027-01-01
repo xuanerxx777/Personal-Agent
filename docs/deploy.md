@@ -4,11 +4,9 @@
 
 ## 一键部署
 
-打开（需已登录 Render，并授权 GitHub 仓库）：
+登录 Render 并授权访问 GitHub 仓库，然后点击[将 Personal Agent 部署到 Render](https://render.com/deploy?repo=https://github.com/xuanerxx777/Personal-Agent)。
 
-**https://render.com/deploy?repo=https://github.com/hubooooooo/Personal-Agent**（fork 后把仓库地址换成你自己的）
-
-会读取根目录 `render.yaml` Blueprint，创建 Docker Web Service（free）。
+Render 会读取仓库根目录下的 [`render.yaml`](../render.yaml)，创建 Docker Web Service（free）。
 
 也可在 Render Dashboard → **New** → **Blueprint** → 选本仓库。
 
