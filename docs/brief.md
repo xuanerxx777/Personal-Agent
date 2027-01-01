@@ -50,7 +50,11 @@
 
 ## 中文阅读与核对
 
-[翻译逻辑](../app/agent/brief_translation.py)在本地批量翻译英文标题和 RSS 摘要，保留英文原文。对型号和价格等片段使用占位符，译文无法完整还原标记时显示原文。机翻可能误译开放条件、数量关系等细节，请用「原文」切换对照，或点「阅读原文」查看完整公告。搜索支持中英文，排序依据原始标题和摘要。知识卡内容由你填写，不会发给翻译服务。
+[标题规则](../app/agent/brief_headlines.py)先识别发布、预览资格、价格变化和提问等句式。例如，私有预览译为「小范围预览」，申请后才能参加的预览译为「申请制预览」。Product Hunt 的标题通常是产品名，因此保留原名，翻译下面的功能介绍。
+
+[本地翻译模块](../app/agent/brief_translation.py)用术语表处理易混的科技词汇，用占位符保护型号、价格和版本号。其余片段交给原有离线模型，按顺序检查最多三份候选译文。如果标记丢失或重复，且没有合格的候选，保留该字段的英文原文。标题和摘要分开处理，一处失败不影响另一处。搜索支持中英文，排序仍依据原始标题和摘要。知识卡内容由你填写，不参与翻译。
+
+**核对练习**　选择一条提及价格的公告，切到「原文」，检查译文中的价格是降幅还是降价后的金额，适用对象和计费单位是否完整。标记检查只能防止部分遗漏，无法判断所有语义。点击「阅读原文」可核对完整公告。
 
 [安装脚本](../scripts/install_brief_translation.py)将 [Argos 英译中 1.9](https://argos-net.com/v1/translate-en_zh-1_9.argosmodel) 放到 `DATA_DIR` 下。模型文件不随仓库分发。原模型 OPUS-MT 由 Jörg Tiedemann 和 Santhosh Thottingal 等人开发，参见 *OPUS-MT — Building open translation services for the World*（EAMT 2020），采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
 
@@ -70,7 +74,7 @@
 
 ## 第一张知识卡可以研究工作台自己
 
-**原理**　先用中英文关键词把可能相关的文章找出来，再按来源、时效和发布信号决定顺序。匹配来自标题还是摘要，可以在推荐理由里看到。若标题提到同一模型版本，主题也相同，优先保留官方信息。模型厂商的发布与接入平台的开放公告可以并存。
+**原理**　先用中英文关键词把可能相关的文章找出来，再按来源、时效和发布信号决定顺序。推荐理由会提示跟进价值，例如试用资格对验证计划的影响。若标题提到同一模型版本，主题也相同，优先保留官方信息。模型厂商的发布与接入平台的开放公告可以并存。
 
 **适用场景**　早上决定要继续核对哪项能力。比如看到某平台接入一个模型，先在平台公告核实可用地区，再查模型厂商的 API 文档，判断自己的应用有没有可用的调用入口。比较价格时，分别记下日期、计费单位、输入、输出和缓存条件。[OpenAI 定价](https://developers.openai.com/api/docs/pricing) · [Gemini 定价](https://ai.google.dev/gemini-api/docs/pricing) · [Claude 定价](https://platform.claude.com/docs/en/about-claude/pricing) · [Amazon Bedrock 定价](https://aws.amazon.com/bedrock/pricing/)
 

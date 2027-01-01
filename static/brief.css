@@ -10,11 +10,17 @@
   --glass: rgb(255 255 255 / 72%);
   --surface: rgb(255 255 255 / 94%);
   --shadow: 0 3px 14px rgb(0 0 0 / 3%);
+  --weight-light: 350;
+  --weight-regular: 400;
+  --weight-heading: 450;
+  --weight-headline: 500;
   --headline-size: 21px;
   --body-size: 15px;
   --caption-size: 12px;
   --radius: 32px;
   font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-weight: var(--weight-light);
+  -webkit-font-smoothing: antialiased;
   color: var(--ink);
   background: #fbf1e8;
 }
@@ -32,9 +38,12 @@ body::before {
     linear-gradient(140deg, #ffe5df 12%, #d3c4fd 60%, #ffede4);
 }
 h1, h2, h3, p { margin: 0 }
+h1, h2, h3, h4, b, strong, .brand { font-weight: var(--weight-heading) }
+.article h3, .morning-story strong, #dialogBody h3:has(a) { font-weight: var(--weight-headline) }
 a { text-decoration: none; color: inherit }
 button, input, textarea { font: inherit; color: inherit }
-button { border: 0; background: transparent; padding: 0; cursor: pointer; font-weight: 500 }
+button, .chat-link, .publisher, .actions a, form label, .evidence summary, .source small.error { font-weight: var(--weight-regular) }
+button { border: 0; background: transparent; padding: 0; cursor: pointer }
 button, .utilities a, .actions a {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   border-radius: 999px; transition: background .16s, color .16s, transform .16s;
@@ -49,8 +58,8 @@ svg { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.6; color: var(-
 .skip:focus { top: 0 }
 .workspace { width: min(1190px, 91%); margin: auto; padding: 28px 0 72px }
 .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px }
-.brand { display: inline-flex; width: fit-content; align-items: center; gap: 9px; font-size: 26px; letter-spacing: -.8px; font-weight: 850; white-space: nowrap }
-.brand svg { color: inherit; width: 32px; height: 32px; transform: rotate(10deg) }
+.brand { display: inline-flex; width: fit-content; align-items: center; gap: 9px; font-size: 26px; letter-spacing: -.8px; white-space: nowrap }
+.brand svg { stroke-width: 4; color: inherit; width: 32px; height: 32px; transform: rotate(10deg) }
 #nav, #language, .dateline, .utilities button, .chat-link, #mobileTopics, #morning {
   display: inline-flex; align-items: center; border-radius: 100px; background: var(--glass);
   border: 1px solid var(--glass); color: var(--body);
@@ -58,14 +67,14 @@ svg { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.6; color: var(-
 #nav, #language { padding: 5px; gap: 3px }
 #nav button { min-height: 42px; padding: 0 21px; font-size: 14px; white-space: nowrap }
 #nav svg { width: 16px; height: 16px }
-#nav small { font-weight: 500; opacity: .78 }
+#nav small { opacity: .78 }
 #nav [aria-current], #language [aria-pressed=true], .primary, #toast, .source.active {
   color: white; background: var(--ink);
 }
 .utilities { justify-self: end; display: flex; align-items: center; gap: 10px }
 .utilities button, #mobileTopics, .bookmark, #close { width: 44px; height: 44px; flex: none }
 .utilities svg { width: 19px; height: 19px }
-.chat-link { padding: 0 18px; height: 44px; font-size: 14px; font-weight: 500 }
+.chat-link { padding: 0 18px; height: 44px; font-size: 14px }
 #refresh:disabled svg { animation: spin 1.6s linear infinite }
 @keyframes spin { to { transform: rotate(360deg) } }
 
@@ -74,10 +83,10 @@ svg { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 1.6; color: var(-
   padding: 32px 4% 31px 2%; gap: 24px; min-height: 270px;
 }
 .heading { flex: 1; min-width: 0 }
-.dateline { gap: 8px; padding: 6px 15px; font-size: 14px; font-weight: 400; background: rgb(255 255 255 / 38%) }
+.dateline { gap: 8px; padding: 6px 15px; font-size: 14px; background: rgb(255 255 255 / 38%) }
 .dateline svg { width: 16px; height: 16px }
-h1 { font-size: clamp(48px, 5vw, 70px); letter-spacing: -.045em; line-height: 1.18; margin: 16px 0 13px; font-weight: 850; overflow-wrap: anywhere }
-#intro { color: var(--body); font-size: clamp(15px, 1.25vw, 18px); font-weight: 400 }
+h1 { font-size: clamp(48px, 5vw, 70px); letter-spacing: -.045em; line-height: 1.18; margin: 16px 0 13px; overflow-wrap: anywhere }
+#intro { color: var(--body); font-size: clamp(15px, 1.25vw, 18px) }
 .friends { position: relative; width: 51%; transform: rotate(-1deg) }
 .friends img { width: 100%; height: auto; display: block; position: relative }
 .friends::before {
@@ -94,10 +103,10 @@ h1 { font-size: clamp(48px, 5vw, 70px); letter-spacing: -.045em; line-height: 1.
 
 .columns { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(310px, 1fr); gap: 30px; align-items: start }
 .toolbar, .panel-head, .dialog-head, .row, .actions, .references div { display: flex; align-items: center; justify-content: space-between; gap: 10px }
-h2 { font-size: 21px; line-height: 1.4; letter-spacing: -.035em; font-weight: 730 }
+h2 { font-size: 21px; line-height: 1.4; letter-spacing: -.035em }
 .toolbar { margin: 0 4px 18px }
 .toolbar h2 { display: flex; align-items: center; gap: 10px; font-size: 23px }
-#section small { color: var(--body); font-size: var(--caption-size); font-weight: 500 }
+#section small { color: var(--body); font-size: var(--caption-size) }
 #language { margin-left: auto; padding: 4px }
 #language button { min-width: 61px; height: 33px; font-size: 14px }
 #mobileTopics { display: none }
@@ -112,18 +121,17 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
   border: 1px solid var(--surface); min-width: 0;
 }
 .article { position: relative; padding: 30px 34px; overflow-wrap: anywhere }
-.article h3 { font-size: var(--headline-size); line-height: 1.4; letter-spacing: -.015em; padding-right: 38px; font-weight: 650 }
+.article h3 { font-size: var(--headline-size); line-height: 1.4; letter-spacing: -.015em; padding-right: 38px }
 .excerpt { margin-top: 8px; color: var(--body); font-size: var(--body-size); line-height: 1.7; white-space: pre-line }
 .meta {
   display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; margin-top: 12px;
   color: var(--muted); font-size: var(--caption-size); line-height: 1.5;
 }
-.publisher { font-weight: 500 }
 /* Expand the clickable area without adding height to the metadata row. */
 .publisher, .heat { padding-block: 3px; margin-block: -3px }
 .meta time, .tag, .heat, .no-heat { white-space: nowrap }
 .meta time::before, .tag::before { content: "·"; margin-right: 7px }
-.heat { font-weight: 400; gap: 4px }
+.heat { gap: 4px }
 .heat svg { width: 14px; height: 14px }
 .bookmark { position: absolute; right: 24px; top: 23px }
 .bookmark svg { width: 19px; height: 19px }
@@ -131,10 +139,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .bookmark[aria-pressed=true] svg { fill: currentColor }
 .tips { display: grid; gap: 13px; margin-top: 20px; padding: 20px 22px; background: var(--wash); border-radius: 21px }
 .tips p { display: grid; grid-template-columns: 96px 1fr; gap: 12px; color: var(--body); line-height: 1.7 }
-.tips b { display: flex; align-items: flex-start; gap: 8px; color: var(--ink); font-weight: 550 }
+.tips b { display: flex; align-items: flex-start; gap: 8px; color: var(--ink) }
 .tips svg { margin-top: 4px }
 .actions { margin-top: 24px }
-.actions a { color: var(--body); font-weight: 500; gap: 4px }
+.actions a { color: var(--body); gap: 4px }
 .actions svg, .secondary svg { width: 17px; height: 17px }
 .primary, .secondary { padding: 12px 21px; font-size: 15px; line-height: 1.4 }
 .secondary, #close, .study { background: var(--wash); color: var(--body) }
@@ -143,16 +151,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 
 .rail { gap: 23px }
 .panel { padding: 28px; background: rgb(255 255 255 / 85%) }
-.panel-head button { color: var(--muted); font-size: 14px; font-weight: 500; gap: 4px }
+.panel-head button { color: var(--muted); font-size: 14px; gap: 4px }
 .panel-head svg { width: 20px; height: 20px }
 #pipeline svg { width: 15px; height: 15px }
 #topics, .topic-list { display: flex; gap: 12px 10px; margin-top: 21px; flex-wrap: wrap }
-.topic { font-size: 14px; color: var(--muted); border: 1px solid var(--line); padding: 10px 15px; font-weight: 400 }
+.topic { font-size: 14px; color: var(--muted); border: 1px solid var(--line); padding: 10px 15px }
 .topic svg { width: 16px; height: 16px }
-.topic[aria-pressed=true] { color: var(--ink); background: white; border-color: var(--muted); font-weight: 550 }
+.topic[aria-pressed=true] { color: var(--ink); background: white; border-color: var(--muted) }
 .help { font-size: 14px; color: var(--muted); line-height: 1.8; margin-top: 15px }
-.stat { font-weight: 500; color: var(--muted); margin-top: 14px }
-.stat strong { color: var(--ink); font-size: 38px; line-height: 1.2; font-weight: 700 }
+.stat { color: var(--muted); margin-top: 14px }
+.stat strong { color: var(--ink); font-size: 38px; line-height: 1.2 }
 .progress { display: flex; gap: 6px; margin-top: 16px }
 .progress span { flex: 1; border-radius: 100px; height: 9px; background: var(--line) }
 .progress .done { background: var(--ink) }
@@ -161,8 +169,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1 }
 .source { width: 100%; padding: 7px 8px; justify-content: flex-start; gap: 10px; font-size: 14px }
 .source small { color: var(--muted); margin-left: auto; font-size: 14px }
 .source.active small { color: inherit }
-.source small.error { font-weight: 650 }
-.references div { margin-top: 16px; font-size: 14px; font-weight: 550 }
+.references div { margin-top: 16px; font-size: 14px }
 .references a:first-child { margin-left: auto }
 .references a, .row a { color: var(--body); text-decoration: underline; text-underline-offset: 3px }
 
@@ -174,8 +181,8 @@ dialog::backdrop { background: rgb(0 0 0 / 30%); backdrop-filter: blur(7px) }
 dialog h3 { margin: 22px 0 10px; overflow-wrap: anywhere }
 .row { margin: 9px 0; font-size: 14px }
 .row strong { flex-shrink: 0 }
-form label { display: grid; gap: 8px; margin-top: 20px; font-weight: 650 }
-textarea { display: block; padding: 12px 15px; border-radius: 16px; border: 1px solid var(--line); width: 100%; font-weight: 400; resize: vertical }
+form label { display: grid; gap: 8px; margin-top: 20px }
+textarea { display: block; padding: 12px 15px; border-radius: 16px; border: 1px solid var(--line); width: 100%; resize: vertical }
 footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin-top: 22px }
 .remove { color: var(--body); text-decoration: underline; margin-right: auto }
 #toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; border-radius: 24px; padding: 10px 20px; text-align: center; z-index: 5 }
@@ -271,18 +278,18 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
 .legend { font-size: 13px; color: var(--muted); margin-top: 6px }
 .trends { display: grid; margin: 13px -9px -8px }
 .trend-entry { border-radius: 16px; font-size: 14px; gap: 12px; padding: 10px 9px; text-align: left; justify-content: flex-start }
-.rank, .delta { font-size: var(--caption-size); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted) }
+.rank, .delta { font-size: var(--caption-size); font-variant-numeric: tabular-nums; color: var(--muted) }
 .rank { min-width: 1.5em }
 .delta { width: 35px; text-align: right }
-.trend-entry strong { font-weight: 550 }
+.trend-entry strong, .tips b, .references div { font-weight: var(--weight-regular) }
 .trend-entry > strong { color: var(--body); font-variant-numeric: tabular-nums }
 .trend-title { display: grid; margin-right: auto; font-size: 16px }
-.trend-title small { font-weight: 400; color: var(--muted); font-size: var(--caption-size) }
+.trend-title small { color: var(--muted); font-size: var(--caption-size) }
 #mobileTrends { display: none }
 .study { margin-left: auto; padding: 11px 15px }
 .evidence { margin: 20px 0 }
-.evidence summary { font-weight: 650; cursor: pointer }
-.evidence h4 { margin: 15px 0 0; font-weight: 600; color: var(--body) }
+.evidence summary { cursor: pointer }
+.evidence h4 { margin: 15px 0 0; color: var(--body) }
 .story { display: grid; grid-template-columns: 41px 1fr auto; align-items: baseline; margin: 9px 0; gap: 8px; font-size: 14px }
 .story time { font-size: 13px; color: var(--muted) }
 .story button { color: var(--body); font-size: 13px }
@@ -322,16 +329,17 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
 
 #morning { font-size: 14px; padding: 7px 16px; margin-left: 7px; vertical-align: top }
 .morning-story { text-align: left; width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 13px; background: var(--wash); padding: 15px; border-radius: 18px; margin: 11px 0 }
-.morning-story small { margin-top: 6px; font-weight: 400; color: var(--muted); font-size: 13px; display: block }
-.morning-story strong { display: block; font-size: 16px; font-weight: 650; overflow-wrap: anywhere }
-.morning-story p { margin-top: 4px; font-size: var(--body-size); font-weight: 400; color: var(--body); line-height: 1.5 }
+.morning-story small { margin-top: 6px; color: var(--muted); font-size: 13px; display: block }
+.morning-story strong { display: block; font-size: 16px; overflow-wrap: anywhere }
+.morning-story p, .morning-story small, .trend-title small, .rank, .delta, .heat, .source small { font-weight: var(--weight-light) }
+.morning-story p { margin-top: 4px; font-size: var(--body-size); color: var(--body); line-height: 1.5 }
 .morning-story:hover { background: var(--line) }
 .morning-link { margin: 9px 0; font-size: 14px; color: var(--body); overflow-wrap: anywhere }
 .source-change { font-size: 14px; color: var(--body); margin-top: 14px }
 .idea-panel { background: var(--wash); padding: 20px 22px }
 .idea-panel b { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink) }
 .idea-panel b:not(:first-child) { margin-top: 15px }
-.idea-panel small { font-weight: 500; background: white; color: var(--body); border-radius: 30px; font-size: 12px; padding: 2px 8px }
+.idea-panel small { background: white; color: var(--body); border-radius: 30px; font-size: 12px; padding: 2px 8px }
 .idea-source { display: block; color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
 .idea-panel h4 { margin: 6px 0 0; font-size: 19px; color: var(--ink) }
 @media (max-width: 960px) {
@@ -364,7 +372,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px }
   .dateline, #morning { font-size: var(--caption-size); gap: 6px; padding: 4px 11px; line-height: 18px; margin: 0 }
   .dateline svg { width: 14px; height: 14px }
-  h1 { order: -1; margin: 0; font-size: clamp(28px, 4vh, 36px); font-weight: 750; letter-spacing: -.04em }
+  h1 { order: -1; margin: 0; font-size: clamp(28px, 4vh, 36px); letter-spacing: -.04em }
   #intro { width: 100%; font-size: var(--body-size); line-height: 1.55 }
   .friends { width: min(var(--rail-width), clamp(188px, 31vh, 310px)); margin-right: max(0px, (var(--rail-width) - 31vh) / 2) }
   .friends i:first-of-type { width: 16px }
@@ -372,7 +380,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   .friends i:last-child { width: 20px }
   .columns { grid-template-columns: minmax(0, 1fr) var(--rail-width); gap: 18px }
   .toolbar { gap: 10px; margin: 0 3px 9px }
-  .toolbar h2 { gap: 7px; font-size: 16px; font-weight: 680 }
+  .toolbar h2 { gap: 7px; font-size: 16px }
   #toggleRows { margin-left: auto; line-height: 1.5; padding: 5px 9px; color: var(--body); font-size: var(--caption-size) }
   #language { padding: 2px; margin: 0; gap: 1px }
   #language button { font-size: var(--caption-size); height: 25px; min-width: 47px }
@@ -398,17 +406,34 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   .headline svg { width: 16px; height: 16px; transform: rotate(180deg) }
   .compact .headline svg { transform: none }
   .compact :is(.headline span, .excerpt) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0 }
-  .compact :is(.tips, .actions, .help) { display: none }
+  .compact :is(.actions, .help), .compact .tips .task { display: none }
   .article:not(.compact) { cursor: default }
   .tips { margin-top: 12px; padding: 12px 15px; gap: 6px; border-radius: 13px }
   .tips p { grid-template-columns: 78px 1fr; font-size: var(--body-size); gap: 8px }
   .tips b { gap: 6px }
   .tips svg { width: 15px; height: 15px; margin-top: 3px }
+  /* Give the five picks room to explain the selection. Keep the feed compact. */
+  #results:has(.tips) { gap: clamp(12px, 1.9vh, 20px) }
+  .article:has(.tips) {
+    --row-padding: clamp(15px, 2.4vh, 24px);
+    padding-inline: 22px;
+  }
+  .article:has(.tips) .bookmark { right: 15px }
+  .article:has(.tips) .excerpt { margin-top: 8px; font-size: 14px; line-height: 1.65 }
+  .article:has(.tips) .meta { margin-top: 10px }
+  .compact:has(.tips) .excerpt {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .compact .tips { background: none; padding: 11px 0 0; border-radius: 0; border-top: 1px solid var(--line) }
+  .compact .reason { color: var(--body); line-height: 1.6; grid-template-columns: auto minmax(0, 1fr); gap: 12px }
+  .compact .reason b { color: var(--muted); white-space: nowrap }
+  .compact .reason span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .actions { margin-top: 12px; gap: 8px }
   .actions button { font-size: var(--body-size); padding: 7px 13px; line-height: 1.45 }
   .actions svg { width: 14px; height: 14px }
   .panel { padding: 17px 18px }
-  .panel h2 { font-size: 15px; font-weight: 620 }
+  .panel h2 { font-size: 15px }
   .panel-head button, .legend { font-size: var(--caption-size) }
   .legend { margin-top: 3px }
   .panel-head svg { width: 16px; height: 16px }

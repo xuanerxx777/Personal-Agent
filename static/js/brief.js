@@ -244,6 +244,7 @@ function isComplete(note) {
 }
 
 function display(item, key) {
+  if (key === "title" && item.source === "Product Hunt") return item.title;
   return preferences.language === "zh" && item[key + "_zh"] || item[key];
 }
 
@@ -449,7 +450,7 @@ function articleCard(item) {
   }
   if (page === "today") {
     card.append(h("div", { class: "tips" }, [
-      h("p", { class: "reason" }, [h("b", {}, [icon("sun"), "推荐理由"]), whyRead(item)]),
+      h("p", { class: "reason" }, [h("b", {}, [icon("sun"), "推荐理由"]), h("span", { text: whyRead(item) })]),
       h("p", { class: "task" }, [h("b", {}, [icon("target"), "下一步"]), nextAction(item)]),
     ]));
   }
@@ -516,7 +517,12 @@ const workerMode = nativeMenu && new URLSearchParams(location.search).get("morni
 let morning;
 let pendingMorning;
 function readEdition() {
-  try { return JSON.parse(localStorage.getItem(storageKey + ":morning") || "null"); }
+  try {
+    const edition = JSON.parse(localStorage.getItem(storageKey + ":morning") || "null");
+    // Only refresh translations for identical originals, never rerank a saved edition.
+    if (edition) edition.selected = edition.selected.map(withTranslation);
+    return edition;
+  }
   catch { return null; }
 }
 
@@ -537,7 +543,7 @@ function publishMorning(data) {
   const last = readEdition();
   const now = new Date();
   if (workerMode !== "force" && !morningDue(last?.created, now)) {
-    if (workerMode && last) displayEdition(last);
+    if (last) displayEdition(last);
     return;
   }
   const edition = editionFrom(data, preferences.interests, now);

@@ -10,7 +10,7 @@
 
 ### 紧凑阅读
 
-桌面卡片默认显示标题、一行摘要、来源和话题热度。点击标题或摘要原地展开，查看完整摘要、推荐理由、下一步和知识卡入口。点击来源直达原文。列表上方可以全部展开或收起。
+「今日简报」每条精选显示最多两行摘要、来源、话题热度和一行推荐理由。点击标题或摘要原地展开，查看完整摘要、下一步和知识卡入口。「全部资讯」默认只显示一行摘要。点击来源直达原文，列表上方可以全部展开或收起。
 
 | 操作 | 快捷键 |
 | --- | --- |
@@ -25,7 +25,7 @@
 
 首页右侧「热点榜」可以查看新增和减少的渠道、原文和产品启发。每个话题都有可借鉴的功能、待验证的需求假设和实验方法。点击文章下方「解读与自测」可以看讲解和做题。原文链接在默认浏览器打开，导出知识卡时可以选择 Markdown 保存位置。
 
-布局参考 Apple 的 [macOS 设计指南](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos) 与 [排版指南](https://developer.apple.com/design/human-interface-guidelines/typography)。桌面列表使用系统字体和可折叠详情，1360 × 820 的内容区可以完整显示 5 条折叠资讯，较小窗口通常为 4 条。
+布局参考 Apple 的 [macOS 设计指南](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos) 与 [排版指南](https://developer.apple.com/design/human-interface-guidelines/typography)。使用系统字体时，在 1360 × 820 的内容区读完 5 条精选约需一屏半。「全部资讯」一屏可以完整显示 5 条折叠资讯，较小窗口通常为 4 条。
 
 ## 本地数据
 

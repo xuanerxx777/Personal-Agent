@@ -75,10 +75,21 @@ export function whyRead(article) {
   const signal = hit.where + "提到「" + hit.term + "」。";
   if (!article.official) return signal + "这是一条补充线索，能力和开放条件还需核对官方文档。";
   if (article.topic === "模型价格" && /half[- ]price|半价/i.test(hit.term)) {
-    return hit.where + "提到半价推理，值得核对哪些模型和调用方式能享受优惠。";
+    return hit.where + "提到半价推理，适用的任务可能因此降低单次调用成本。";
   }
-  if (article.topic === "模型价格") return signal + "可从发布方核对计费口径和适用范围。";
-  if (article.topic === "API 更新") return signal + "适合确认开发者能否直接调用这项能力。";
-  if (article.source === "AWS" || article.source === "GitHub") return signal + "可核对它在 " + article.source + " 上的开放范围。";
+  if (article.topic === "模型价格") return signal + "计费单位或价格的变化会影响不同模型的成本比较。";
+  const text = article.title + " " + article.snippet;
+  if (/private preview|early access|gated preview|内测|限量/i.test(text)) {
+    return "公告提到了提前试用，开放范围和申请条件会影响产品验证的时间安排。";
+  }
+  if (/cross[- ]region inference|跨区域推理/i.test(text)) {
+    return "跨区域推理会影响请求的处理地点，涉及数据驻留要求的产品值得关注。";
+  }
+  if (/full[- ]duplex|全双工/i.test(text)) {
+    return "如果用户能在 AI 回答时继续说话，语音助手和视频辅导的交互方式都可以重新设计。";
+  }
+  if (article.topic === "API 更新") return signal + "这关系到开发者能否把新能力接入自己的产品。";
+  if (/bedrock/i.test(text)) return "如果团队已使用 Amazon Bedrock，可以优先评估通过现有平台试用新模型的成本。";
+  if (article.source === "AWS" || article.source === "GitHub") return signal + "这份平台公告有助于判断现有账号能否试用。";
   return signal + (article.announcement ? "发布方披露了更新，值得核对使用门槛。" : "可从发布方的案例了解能力边界。");
 }

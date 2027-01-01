@@ -108,3 +108,73 @@ def test_translation_is_additive_and_recovers_without_a_model(monkeypatch, tmp_p
     missing = {"title": "Other update", "snippet": ""}
     assert mt.translate_articles([missing]) == "partial"
     assert missing["translation_incomplete"] and "title_zh" not in missing
+
+
+def test_local_headlines_keep_conditions_units_and_product_names(tmp_path, monkeypatch):
+    from app.agent import brief_translation as mt
+
+    folder = tmp_path / "translate-en_zh-1_9" / "model"
+    folder.mkdir(parents=True)
+    (folder / "model.bin").touch()
+    monkeypatch.setenv("BRIEF_MODEL_DIR", str(tmp_path))
+    monkeypatch.setattr(mt, "_cache", {})
+    cases = {
+        "Claude 3.5 Sonnet is now generally available on Amazon Bedrock":
+            "Claude 3.5 Sonnet 已在 Amazon Bedrock 正式上线",
+        "NovaFlow 2.1 is now in private preview for GitHub Copilot":
+            "NovaFlow 2.1 在 GitHub Copilot 开启小范围预览",
+        "GPT-4.1 is now available to AWS customers in gated preview":
+            "GPT-4.1 现面向 AWS 客户开放申请制预览",
+        "OpenAI cuts API prices by 30% for developers":
+            "OpenAI 将面向开发者的 API 价格下调 30%",
+        "GPT-4.1 costs $0.15 per 1M tokens on EC2.": "在 EC2 上，GPT-4.1 每 1M 个 Token 收费 $0.15",
+        "How we cut inference costs by 40%": "我们是如何将推理成本降低 40% 的",
+        "How to get the AI pop-ups in your Google Docs to go away": "如何关闭 Google Docs 中的 AI 弹窗",
+    }
+    items = [{"title": text, "snippet": "中文摘要"} for text in cases]
+    assert mt.translate_articles(items) == "ready"
+    assert {item["title"]: item["title_zh"] for item in items} == cases
+    assert all("snippet_zh" not in item for item in items)
+
+
+def test_title_tone_and_taglines_do_not_overwrite_originals(tmp_path, monkeypatch):
+    from collections import OrderedDict
+    from app.agent import brief_translation as mt
+
+    model = tmp_path / "translate-en_zh-1_9" / "model"
+    model.mkdir(parents=True)
+    (model / "model.bin").touch()
+    monkeypatch.setenv("BRIEF_MODEL_DIR", str(tmp_path))
+    question = "Is Gemini now available on Google Cloud?"
+    negative = "Gemini is not available on AWS"
+    assert mt.headline(negative) == ("{}", negative)
+    assert mt.headline(question) == ("{}", question)
+    monkeypatch.setattr(mt, "_cache", OrderedDict({
+        question: "Gemini 已在 Google Cloud 上线吗？。",
+        "Organize your tasks": "管理你的任务",
+    }))
+    product = {"title": "Things", "source": "Product Hunt", "snippet": "Organize your tasks"}
+    story = {"title": question, "snippet": ""}
+    assert mt.translate_articles([product, story]) == "ready"
+    assert product["title"] == "Things" and "title_zh" not in product
+    assert product["snippet_zh"] == "管理你的任务"
+    assert story["title"] == question and story["title_zh"] == "Gemini 已在 Google Cloud 上线吗？"
+
+
+def test_translation_retries_hypotheses_when_a_model_name_is_dropped(monkeypatch):
+    from collections import OrderedDict
+    from types import SimpleNamespace
+    from app.agent import brief_translation as mt
+
+    class Model:
+        def encode(self, text, **kwargs):
+            return [text]
+
+        def translate_batch(self, batch, **kwargs):
+            assert kwargs["num_hypotheses"] == 3
+            return [SimpleNamespace(hypotheses=[["已上线"], ["X1和X1已上线"], ["X1已上线"]])]
+
+    monkeypatch.setattr(mt, "_model", lambda folder: (Model(), Model()))
+    monkeypatch.setattr(mt, "_cache", OrderedDict())
+    mt._batch(["GPT-4.1 has launched"], None)
+    assert mt._cache["GPT-4.1 has launched"] == "GPT-4.1 已上线"
