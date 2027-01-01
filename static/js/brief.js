@@ -15,18 +15,6 @@ const sections = {
   saved: ["稍后阅读", "bookmark"],
   notes: ["知识卡", "book"],
 };
-const brands = {
-  "OpenRouter": ["OR", "#e8e3ff", "#6d4dcb"],
-  "TechCrunch": ["TC", "#daf8e7", "#008343"],
-  "Product Hunt": ["P", "#fe6440", "#fff"],
-  "AWS": ["AW", "#fff1d8", "#89500f"],
-  "OpenAI": ["O", "#e3eee8", "#23533f"],
-  "Google AI": ["G", "#e8effe", "#3364ce"],
-  "GitHub": ["GH", "#202925", "#fff"],
-  "Hugging Face": ["HF", "#fff2c9", "#885a03"],
-  "量子位": ["量", "#e4f5ff", "#0478b1"],
-  "爱范儿": ["爱", "#ffebe8", "#c94432"],
-};
 const defaults = ["模型能力", "模型价格", "API 更新"];
 let snapshot = { articles: [], sources: [], topics: [] };
 let trends = trendsFor(snapshot);
@@ -48,14 +36,6 @@ function link(url, title, style = "") {
   const el = h("a", { class: style, target: "_blank", rel: "noopener noreferrer", text: title });
   if (/^https?:\/\//i.test(url)) el.href = url;
   return el;
-}
-
-function badge(name) {
-  const [label, background, color] = brands[name] || [name[0], "#eee", "#333"];
-  const node = h("span", { class: "badge", text: label, "aria-hidden": "true" });
-  node.style.setProperty("--tint", background);
-  node.style.setProperty("--label", color);
-  return node;
 }
 
 function toast(text) {
@@ -110,7 +90,7 @@ function navigation() {
     const total = snapshot.articles.filter(item => item.source === feed.name).length;
     const entry = button("", null, () => navigate("all", feed.name),
       feed.name === source ? "source active" : "source");
-    entry.append(badge(feed.name), feed.name, h("small", { text: ok ? total : "异常", class: ok ? "" : "error" }));
+    entry.append(feed.name, h("small", { text: ok ? total : "异常", class: ok ? "" : "error" }));
     return entry;
   }));
 }
@@ -277,7 +257,7 @@ function withTranslation(item) {
 
 function movement(group) {
   const diff = group.recent.publishers.size - group.previous.publishers.size;
-  return h("span", { class: "delta " + (diff > 0 ? "up" : diff < 0 ? "down" : ""),
+  return h("span", { class: "delta",
     text: diff ? (diff > 0 ? "↑ " : "↓ ") + Math.abs(diff) : "持平" });
 }
 
@@ -343,8 +323,8 @@ function showTrend(g) {
 
 function heat(item) {
   const match = trends.byURL.get(item.url)?.[0];
-  if (!match) return h("span", { class: "no-heat", text: "话题热度暂无数据" });
-  const entry = button(match.name + " · 近 7 天 " + match.recent.publishers.size + " 家提及", "layers",
+  if (!match) return h("span", { class: "no-heat", text: "暂无热度数据" });
+  const entry = button(match.name + " · 近 7 天 " + match.recent.publishers.size + " 家提及", null,
     () => showTrend(match), "heat");
   entry.title = "查看话题热度的渠道明细";
   entry.append(icon("arrow"));
@@ -452,31 +432,26 @@ function articleCard(item) {
   const topic = item.topic || Object.keys(item.hits)[0];
   const title = display(item, "title");
   const card = h("article", { class: "article" });
-  const heatEntry = page !== "notes" && heat(item);
-  card.append(
-    h("div", { class: "meta" }, [
-      badge(item.source), link(item.url, item.source, "publisher"),
-      h("span", { class: item.official ? "verified" : "outlet" }, [item.official && icon("check"), sourceType(item)]),
-      h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
-      topic && h("span", { class: "tag", dataset: { topic }, text: topic }),
-      desktop.matches && heatEntry, bookmark,
-    ]),
-    h("h3", {}, [desktop.matches ? disclosure(card, item, title) : link(item.url, title)]),
-  );
-  if (!desktop.matches && heatEntry) card.append(heatEntry);
+  card.append(h("h3", {}, [desktop.matches ? disclosure(card, item, title) : link(item.url, title)]), bookmark);
   if (page === "notes") {
     card.append(para(note.principle || note.scenario || note.limits, "excerpt"));
-  } else {
-    if (item.snippet) card.append(para(display(item, "snippet"), "excerpt"));
-    if (preferences.language === "zh" && item.translation_incomplete) {
-      card.append(para("部分内容未能可靠翻译，已保留原文。"));
-    }
-    if (page === "today") {
-      card.append(h("div", { class: "tips" }, [
-        h("p", { class: "reason" }, [h("b", {}, [icon("sun"), "推荐理由"]), whyRead(item)]),
-        h("p", { class: "task" }, [h("b", {}, [icon("target"), "下一步"]), nextAction(item)]),
-      ]));
-    }
+  } else if (item.snippet) {
+    card.append(para(display(item, "snippet"), "excerpt"));
+  }
+  card.append(h("div", { class: "meta" }, [
+    link(item.url, item.source, "publisher"), sourceType(item),
+    h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
+    topic && h("span", { class: "tag", text: topic }),
+    page !== "notes" && heat(item),
+  ]));
+  if (page !== "notes" && preferences.language === "zh" && item.translation_incomplete) {
+    card.append(para("部分内容未能可靠翻译，已保留原文。"));
+  }
+  if (page === "today") {
+    card.append(h("div", { class: "tips" }, [
+      h("p", { class: "reason" }, [h("b", {}, [icon("sun"), "推荐理由"]), whyRead(item)]),
+      h("p", { class: "task" }, [h("b", {}, [icon("target"), "下一步"]), nextAction(item)]),
+    ]));
   }
   card.append(h("div", { class: "actions" }, [original,
     page !== "notes" && button(passed(item) ? "自测已通过" : "解读与自测", passed(item) ? "check" : "book",
@@ -607,9 +582,9 @@ function showMorning(index = -1) {
   if (!morning.selected.length) content.push(para("本期没有命中关注主题，看看下方热点。"));
   for (const article of morning.selected) {
     const story = button("", null, () => showGuide(article), "morning-story");
-    story.append(badge(article.source), h("span", {}, [
-      h("small", { text: article.source + " · " + article.topic }),
+    story.append(h("span", {}, [
       h("strong", { text: display(article, "title") }), para(whyRead(article)),
+      h("small", { text: article.source + " · " + article.topic }),
     ]), icon("arrow"));
     content.push(story);
   }
