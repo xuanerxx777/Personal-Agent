@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="app-version" content="__APP_VERSION__">
+  <meta name="theme-color" content="#f8f9f6">
+  <title>拾讯 · Personal Agent</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23155b47'/%3E%3Ccircle cx='16' cy='13' r='7' fill='%23ffad68'/%3E%3Cpath d='M0 25Q10 14 32 14' stroke='white' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/brief.css?v=__APP_VERSION__">
+  <script type="module" src="/static/js/brief.js?v=__APP_VERSION__"></script>
+</head>
+<body>
+  <a class="skip" href="#results">跳到内容</a>
+  <div class="workspace">
+    <aside class="sidebar">
+      <a class="brand" href="/brief"><span class="mark" aria-hidden="true"></span>拾讯 <span>Personal Agent</span></a>
+      <nav id="nav" aria-label="工作台"></nav>
+      <section class="sources">
+        <h2>信息源</h2>
+        <div id="feeds"></div>
+      </section>
+      <a href="/" class="chat-link"><span data-icon="chat"></span>对话助手<span data-icon="upRight"></span></a>
+    </aside>
+    <main>
+      <header class="masthead">
+        <canvas id="landscape" aria-hidden="true"></canvas>
+        <div class="heading">
+          <p id="date"></p>
+          <h1 id="title">今日简报</h1>
+          <p id="intro" aria-live="polite">正在读取订阅源…</p>
+        </div>
+      </header>
+      <div class="columns">
+        <section class="stream">
+          <div class="toolbar">
+            <h2 id="section"></h2>
+            <label class="search" hidden id="searchBox"><span data-icon="search"></span><input type="search" id="search" aria-label="搜索标题或摘要" placeholder="搜索标题或摘要"></label>
+            <button id="mobileTopics"><span data-icon="sliders"></span>关注</button>
+            <button id="refresh"><span data-icon="refresh"></span>刷新</button>
+          </div>
+          <div id="notice" role="status"></div>
+          <div id="results" tabindex="-1" aria-label="文章列表"></div>
+        </section>
+        <aside class="rail">
+          <section class="panel" id="interests">
+            <div class="panel-head"><h2>我的关注</h2><button id="reset">重置</button></div>
+            <div id="topics"></div>
+            <p class="help" id="coverage" hidden></p>
+          </section>
+          <section class="panel" id="learning"></section>
+          <section class="panel references">
+            <h2>官方核对入口</h2>
+            <div>OpenAI
+              <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener noreferrer">价格</a>
+              <a href="https://developers.openai.com/api/docs/changelog" target="_blank" rel="noopener noreferrer">更新 ↗</a>
+            </div>
+            <div>Gemini
+              <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">价格</a>
+              <a href="https://ai.google.dev/gemini-api/docs/changelog" target="_blank" rel="noopener noreferrer">更新 ↗</a>
+            </div>
+            <div>Claude
+              <a href="https://platform.claude.com/docs/en/about-claude/pricing" target="_blank" rel="noopener noreferrer">价格</a>
+              <a href="https://platform.claude.com/docs/en/release-notes/overview" target="_blank" rel="noopener noreferrer">更新 ↗</a>
+            </div>
+            <div>Amazon Bedrock
+              <a href="https://aws.amazon.com/bedrock/pricing/" target="_blank" rel="noopener noreferrer">价格 ↗</a>
+            </div>
+          </section>
+          <button class="details" id="pipeline">这期简报是怎么选的？<span data-icon="arrow"></span></button>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><span data-icon="x"></span></button></div>
+    <div id="dialogBody"></div>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

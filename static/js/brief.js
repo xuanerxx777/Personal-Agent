@@ -1,0 +1,385 @@
+import { $, h, icon } from "./core.js?v=__APP_VERSION__";
+import { api } from "./api.js?v=__APP_VERSION__";
+import { ensureSession, sessionReady } from "./identity.js?v=__APP_VERSION__";
+import { rankBrief, nextAction, whyRead } from "./briefRank.js?v=__APP_VERSION__";
+import { landscape } from "./landscape.js?v=__APP_VERSION__";
+
+const sections = {
+  today: ["今日简报", "sunrise"],
+  all: ["全部资讯", "layers"],
+  saved: ["稍后阅读", "bookmark"],
+  notes: ["知识卡", "book"],
+};
+const brands = {
+  "AWS": ["AW", "#fff1d8", "#89500f"],
+  "OpenAI": ["O", "#e3eee8", "#23533f"],
+  "Google AI": ["G", "#e8effe", "#3364ce"],
+  "GitHub": ["GH", "#202925", "#fff"],
+  "Hugging Face": ["HF", "#fff2c9", "#885a03"],
+  "量子位": ["量", "#e4f5ff", "#0478b1"],
+  "爱范儿": ["爱", "#ffebe8", "#c94432"],
+};
+const defaults = ["模型能力", "模型价格", "API 更新"];
+let snapshot = { articles: [], sources: [], topics: [] };
+let page = "today";
+let source = "";
+let busy = false;
+let storageKey;
+let preferences = { interests: defaults, saved: {}, notes: {} };
+let messageTimer;
+
+const button = (text, symbol, action, style = "tool") =>
+  h("button", { type: "button", class: style, onClick: action }, [symbol && icon(symbol), text]);
+const para = (text, style = "help") => h("p", { class: style, text });
+const row = (text, value) => h("div", { class: "row" }, [text, h("strong", { text: value })]);
+const count = records => Object.keys(records).length;
+const dateText = (value, options) => new Date(value).toLocaleDateString("zh-CN", options);
+
+function link(url, title, style = "") {
+  const el = h("a", { class: style, target: "_blank", rel: "noopener noreferrer", text: title });
+  if (/^https?:\/\//i.test(url)) el.href = url;
+  return el;
+}
+
+function badge(name) {
+  const [label, background, color] = brands[name] || [name[0], "#eee", "#333"];
+  const node = h("span", { class: "badge", text: label, "aria-hidden": "true" });
+  node.style.setProperty("--tint", background);
+  node.style.setProperty("--label", color);
+  return node;
+}
+
+function toast(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => { $("toast").hidden = true; }, 2800);
+}
+
+function save(changes) {
+  const next = { ...preferences, ...changes };
+  try {
+    if (!storageKey || !sessionReady()) throw new Error("session");
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    const message = "保存失败，请检查浏览器存储空间或刷新会话。";
+    if ($("dialog").open) $("dialogBody").prepend(para(message));
+    else toast(message);
+    return false;
+  }
+  preferences = next;
+  render();
+  return true;
+}
+
+function showDialog(title, ...content) {
+  $("dialogTitle").textContent = title;
+  $("dialogBody").replaceChildren(...content);
+  $("dialog").showModal();
+  $("dialog").scrollTop = 0;
+}
+
+function navigate(section, feed = "") {
+  page = section;
+  source = feed;
+  $("search").value = "";
+  render();
+  window.scrollTo(0, 0);
+}
+
+function navigation() {
+  const counts = { saved: count(preferences.saved), notes: count(preferences.notes) };
+  $("nav").replaceChildren(...Object.entries(sections).map(([key, [name, symbol]]) => {
+    const entry = button(name, symbol, () => navigate(key), "");
+    if (page === key && !source) entry.setAttribute("aria-current", "page");
+    if (counts[key]) entry.append(h("small", { text: counts[key] }));
+    return entry;
+  }));
+  $("feeds").replaceChildren(...snapshot.sources.map(feed => {
+    const ok = feed.status === "ok";
+    const total = snapshot.articles.filter(item => item.source === feed.name).length;
+    const entry = button("", null, () => navigate("all", feed.name),
+      feed.name === source ? "source active" : "source");
+    entry.append(badge(feed.name), feed.name, h("small", { text: ok ? total : "异常", class: ok ? "" : "error" }));
+    return entry;
+  }));
+}
+
+function topics(target) {
+  target.replaceChildren(...snapshot.topics.map(name => {
+    const selected = preferences.interests.includes(name);
+    const entry = button(name, selected ? "check" : "plus", () => {
+      const interests = selected ? preferences.interests.filter(item => item !== name)
+        : [...preferences.interests, name];
+      if (!interests.length) {
+        entry.setAttribute("title", "请至少保留一个关注主题");
+        if ($("dialog").open) $("topicHint").textContent = "请至少保留一个关注主题。";
+        else toast("请至少保留一个关注主题");
+        return;
+      }
+      if (save({ interests })) {
+        if (target !== $("topics")) topics(target);
+        target.children[snapshot.topics.indexOf(name)].focus({ preventScroll: true });
+      }
+    }, "topic");
+    entry.setAttribute("aria-pressed", String(selected));
+    return entry;
+  }));
+}
+
+function coverage() {
+  if (!snapshot.as_of) return "";
+  const missing = preferences.interests.filter(topic =>
+    !snapshot.articles.some(article => article.hits[topic]));
+  if (!missing.length) return "";
+  return "本期未匹配到「" + missing.join("」「") + "」相关条目。";
+}
+
+function showTopics() {
+  const list = h("div", { class: "topic-list" });
+  topics(list);
+  showDialog("我的关注", list, h("p", { class: "help", id: "topicHint", text: coverage() || "选择主题后，精选会立即更新。" }));
+}
+
+function pipeline() {
+  const { matched, selected } = rankBrief(snapshot, preferences.interests);
+  const total = snapshot.sources.reduce((sum, feed) => sum + feed.count, 0);
+  const feeds = snapshot.sources.map(feed => {
+    const status = feed.status !== "ok" ? "读取失败" : (feed.cached ? "缓存" : "已读取") + " · " + feed.count + " 条";
+    return h("div", { class: "row" }, [link(feed.url, feed.name + " ↗"), status]);
+  });
+  showDialog("这期简报是怎么选的？",
+    row("订阅源返回", total + " 条"),
+    row("近 " + snapshot.window_days + " 天内，标题与链接有效", snapshot.articles.length + snapshot.duplicates),
+    row("按链接和标题去重后", snapshot.articles.length),
+    row("命中关注主题", matched),
+    row("本期精选", selected.length),
+    para("优先展示来自 OpenAI、Google AI、AWS 和 GitHub 官方渠道的相关条目。相同主题和模型版本已被官方覆盖时，跳过匹配到的二手报道。不同平台的开放条件可能不同，分别保留。"),
+    para("组内按规则计分。标题命中 4 分，仅摘要命中 2 分。发布、预览或停用等信号加 3 分。近 3 天加 3 分，4 至 7 天加 2 分。多命中一个主题加 1 分，最多加 2 分。同分优先新文章。每组先从每源选至多 2 条，再补足名额。"),
+    h("h3", { text: "本期信息源" }), ...feeds,
+    para("每个源最多读取最近 50 篇，缓存 30 分钟。点来源名称可查看订阅地址。"),
+    h("footer", {}, [button("按时间查看候选", "layers", () => {
+      $("dialog").close();
+      navigate("all");
+    }, "secondary")]));
+}
+
+function toggleSaved(article) {
+  const saved = { ...preferences.saved };
+  const exists = Boolean(saved[article.url]);
+  if (exists) delete saved[article.url];
+  else saved[article.url] = article;
+  if (save({ saved })) toast(exists ? "已从稍后阅读移除" : "已加入稍后阅读");
+}
+
+function editNote(article) {
+  const note = preferences.notes[article.url];
+  const fields = [
+    ["principle", "原理 · 用自己的话解释", "它是怎么工作的？哪些细节在原文里还没有说明？"],
+    ["scenario", "适用场景", "谁在什么任务中能用上？请举一个具体例子。"],
+    ["limits", "局限与开放条件", "哪些输入、套餐、地区或调用方式受限？哪些结论仍待核实？"],
+  ];
+  const form = h("form");
+  const inputs = {};
+  for (const [key, label, hint] of fields) {
+    const input = h("textarea", { rows: 3, maxlength: 3000, placeholder: hint, value: note?.[key] || "" });
+    inputs[key] = input;
+    form.append(h("label", {}, [label, input]));
+  }
+  const footer = h("footer");
+  if (note) {
+    const remove = button("删除", null, () => {
+      if (remove.textContent === "删除") {
+        remove.textContent = "确认删除";
+        return;
+      }
+      const notes = { ...preferences.notes };
+      delete notes[article.url];
+      if (save({ notes })) $("dialog").close();
+    }, "remove");
+    footer.append(remove);
+  }
+  const read = () => Object.fromEntries(fields.map(([key]) => [key, inputs[key].value.trim()]));
+  const download = button("导出 Markdown", "download", () => {
+    const values = read();
+    const lines = ["# " + article.title, "[" + article.source + "](" + article.url + ") · " + article.published.slice(0, 10),
+      "## 核对重点", nextAction(article)];
+    for (const [key, label] of fields) lines.push("## " + label, values[key]);
+    const url = URL.createObjectURL(new Blob([lines.join("\n\n")], { type: "text/markdown;charset=utf-8" }));
+    const a = h("a", { href: url, download: "拾讯-" + article.title.slice(0, 36).replace(/[\\/:*?"<>|]/g, "") + ".md" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, "secondary");
+  const submit = h("button", { type: "submit", class: "primary", text: "保存知识卡" });
+  footer.append(download, submit);
+  const hint = para("可以先存草稿。写完三项后计入学习进度，知识卡保存在当前浏览器。");
+  form.append(hint, footer);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const values = read();
+    if (!Object.values(values).some(Boolean)) {
+      hint.textContent = "请至少填写一项。";
+      inputs.question.focus();
+      return;
+    }
+    const updated = { ...values, article, updated: Date.now() };
+    if (save({ notes: { ...preferences.notes, [article.url]: updated } })) {
+      $("dialog").close();
+      toast(isComplete(updated) ? "已完成一张知识卡" : "知识卡草稿已保存");
+    }
+  };
+  showDialog("知识卡", h("h3", {}, [link(article.url, article.title)]), para(nextAction(article)), form);
+}
+
+function isComplete(note) {
+  return Boolean(note?.principle?.trim() && note.scenario?.trim() && note.limits?.trim());
+}
+
+function articleCard(item) {
+  const note = preferences.notes[item.url];
+  const bookmarked = Boolean(preferences.saved[item.url]);
+  const bookmark = button("", "bookmark", () => toggleSaved(item));
+  bookmark.title = bookmarked ? "从稍后阅读移除" : "加入稍后阅读";
+  bookmark.setAttribute("aria-label", bookmark.title);
+  bookmark.setAttribute("aria-pressed", String(bookmarked));
+  const original = link(item.url, "阅读原文");
+  original.append(icon("upRight"));
+  const card = h("article", { class: "article" }, [
+    h("div", { class: "meta" }, [
+      badge(item.source), h("strong", { text: item.source }),
+      h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
+      item.official && h("span", { class: "verified", text: "官方" }),
+      item.topic && h("span", { class: "tag", text: item.topic }), bookmark,
+    ]),
+    h("h3", {}, [link(item.url, item.title)]),
+  ]);
+  if (page === "notes") {
+    card.append(para(note.principle || note.scenario || note.limits, "excerpt"));
+  } else {
+    if (item.snippet) card.append(para(item.snippet, "excerpt"));
+    if (page === "today") {
+      card.append(h("p", { class: "reason" }, [h("b", { text: "推荐理由" }), whyRead(item)]));
+      card.append(h("p", { class: "task" }, [h("b", { text: "下一步" }), nextAction(item)]));
+    }
+  }
+  card.append(h("div", { class: "actions" }, [original,
+    button(note ? (isComplete(note) ? "查看知识卡" : "继续写卡") : "写知识卡", note ? "book" : "edit", () => editNote(item), note ? "secondary" : "primary")]));
+  return card;
+}
+
+function learning(selected) {
+  const done = selected.filter(item => isComplete(preferences.notes[item.url])).length;
+  const panel = $("learning");
+  panel.replaceChildren(h("h2", { text: "本期学习" }),
+    row("完整知识卡", done + " / " + selected.length),
+    h("div", { class: "progress" }, selected.map((_, i) => h("span", { class: i < done ? "done" : "" }))),
+    para(done ? "已有 " + done + " 条更新被你写成了知识卡。" : "挑一条更新，用自己的话讲清原理、适用场景和局限。"));
+}
+
+function list() {
+  const { selected } = rankBrief(snapshot, preferences.interests);
+  let articles = selected;
+  let heading = "为你精选";
+  let empty = "当前主题下暂无更新，试试添加其他关注主题。";
+  if (page === "all") {
+    const query = $("search").value.trim().toLowerCase();
+    articles = snapshot.articles.filter(a => (!source || source === a.source)
+      && [a.title, a.snippet, a.source, ...Object.keys(a.hits)].join(" ").toLowerCase().includes(query));
+    heading = "最新发布";
+    empty = "没有找到匹配的文章。";
+  } else if (page === "saved") {
+    articles = Object.values(preferences.saved).reverse();
+    heading = "已收藏";
+    empty = "点击文章右上角的书签，就能留到稍后阅读。";
+  } else if (page === "notes") {
+    articles = Object.values(preferences.notes).sort((a, b) => b.updated - a.updated).map(note => note.article);
+    heading = "最近记录";
+    empty = "在感兴趣的文章下点「写知识卡」，记下自己的理解。";
+  }
+  $("section").textContent = heading + (articles.length ? " · " + articles.length : "");
+  $("results").replaceChildren(...articles.map(articleCard));
+  if (!articles.length) {
+    const offline = !snapshot.sources.some(feed => feed.status === "ok");
+    const blank = h("div", { class: "blank" });
+    if (busy && offline && ["today", "all"].includes(page)) {
+      blank.append(para("正在整理公开资料，首次加载可能需要半分钟。"));
+    } else if (offline && ["today", "all"].includes(page)) {
+      blank.append(para("暂时无法读取信息源。"), button("重新读取", "refresh", load, "secondary"));
+    } else {
+      blank.append(para(empty), page === "today" ? button("编辑关注", "sliders", showTopics, "secondary")
+        : button("返回今日简报", "sunrise", () => navigate("today"), "secondary"));
+    }
+    $("results").append(blank);
+  }
+  learning(selected);
+}
+
+function render() {
+  navigation();
+  topics($("topics"));
+  const message = coverage();
+  $("coverage").textContent = message;
+  $("coverage").hidden = !message;
+  if ($("topicHint")) $("topicHint").textContent = message || "选择主题后，精选会立即更新。";
+  $("title").textContent = source || sections[page][0];
+  const ok = snapshot.sources.filter(s => s.status === "ok").length;
+  const intro = {
+    today: ok + " 个信息源 · 近 " + snapshot.window_days + " 天共 " + snapshot.articles.length + " 条候选",
+    all: "近 " + snapshot.window_days + " 天的文章，按发布时间排列",
+    saved: "留给自己，稍后细读。",
+    notes: "用自己的话讲清原理、适用场景和局限。",
+  };
+  $("intro").textContent = snapshot.as_of || page !== "today" ? intro[page] : "正在读取订阅源…";
+  $("searchBox").hidden = page !== "all";
+  $("pipeline").hidden = !snapshot.as_of;
+  $("refresh").disabled = busy;
+  $("refresh").lastChild.textContent = busy ? "读取中" : "刷新";
+  list();
+}
+
+async function load() {
+  if (busy) return;
+  busy = true;
+  $("notice").textContent = "";
+  render();
+  try {
+    const user = await ensureSession();
+    if (!storageKey) {
+      storageKey = "brief.v1:" + user;
+      try {
+        const local = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        preferences = { ...preferences, ...local };
+      } catch {
+        toast("无法读取浏览器存储，本次使用默认关注。");
+      }
+      render();
+    }
+    const { data } = await api.brief();
+    const failures = data.sources.filter(feed => feed.status !== "ok");
+    if (failures.length) {
+      $("notice").textContent = failures.map(f => f.name).join("、") + " 读取失败，可稍后刷新重试。";
+    }
+    if (failures.length < data.sources.length || !snapshot.as_of) {
+      snapshot = data;
+      const interests = preferences.interests.filter(name => data.topics.includes(name));
+      preferences.interests = interests.length ? interests : defaults;
+    }
+    else $("notice").textContent += " 当前保留上次结果。";
+  } catch (error) {
+    if (error.kind !== "session") $("notice").textContent = "读取失败，请检查连接后刷新。";
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+document.querySelectorAll("[data-icon]").forEach(el => el.replaceWith(icon(el.dataset.icon)));
+landscape($("landscape"));
+$("date").textContent = dateText(new Date(), { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+$("pipeline").onclick = pipeline;
+$("refresh").onclick = load;
+$("search").oninput = list;
+$("mobileTopics").onclick = showTopics;
+$("close").onclick = () => $("dialog").close();
+$("reset").onclick = () => save({ interests: defaults });
+load();

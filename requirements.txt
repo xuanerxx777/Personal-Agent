@@ -4,6 +4,7 @@
 aiosqlite==0.21.0
 cryptography==50.0.2
 fastapi==0.143.2
+feedparser==6.0.11
 httpx==0.28.1
 langgraph-checkpoint-sqlite==3.1.2
 langgraph==1.2.15

@@ -1781,6 +1781,11 @@ def index():
     return _versioned_page("index.html")
 
 
+@app.get("/brief", include_in_schema=False)
+def brief():
+    return _versioned_page("brief.html")
+
+
 def main() -> None:
     import uvicorn
 
@@ -1819,3 +1824,5 @@ if __name__ == "__main__":
 
 from app.agent.schedules.api import router as schedules_router
 app.include_router(schedules_router)
+from app.agent.briefing import router as briefing_router
+app.include_router(briefing_router)

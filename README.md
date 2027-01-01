@@ -1,3 +1,17 @@
+# 拾讯 · AI 产品学习工作台
+
+面向 AI 产品经理的个人学习工作台。打开时从 7 个中英文订阅源中筛选近 14 天的内容，优先展示模型厂商和平台的官方信息，精选最多五条。默认关注模型能力、价格和 API 更新。每条都附原文、推荐理由和核对建议。用自己的话把原理、适用场景和局限写进知识卡，可导出为 Markdown。
+
+在本项目目录使用 Python 3.12，安装 `pip install -r requirements.txt -c requirements.lock`，在本地 `.env` 设置随机的 `AUTH_SECRET`，运行 `uvicorn app.main:app --host 127.0.0.1 --port 8787` 后打开 [本地工作台](http://127.0.0.1:8787/brief)。工作台需要联网读取 RSS，使用关键词和排序规则，无需模型密钥。收藏和知识卡按会话保存在当前浏览器。
+
+[第一课与检索实验](docs/brief.md) · [抓取和筛选](app/agent/briefing.py) · [排序和学习建议](static/js/briefRank.js)
+
+![拾讯工作台，包含关注主题、原文、推荐理由和知识卡入口](docs/brief-workspace.png)
+
+本项目基于 [hubooooooo/Personal-Agent](https://github.com/hubooooooo/Personal-Agent) 0.8.2 二次开发，沿用其会话、工具注册、公开信息抓取和对话能力。以下为上游项目说明。
+
+---
+
 <div align="center">
 
 # Personal Agent
