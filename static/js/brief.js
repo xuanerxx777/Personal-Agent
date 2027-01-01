@@ -3,6 +3,9 @@ import { api } from "./api.js?v=__APP_VERSION__";
 import { ensureSession, sessionReady } from "./identity.js?v=__APP_VERSION__";
 import { rankBrief, nextAction, whyRead, priceWeight } from "./briefRank.js?v=__APP_VERSION__";
 
+import { sourceType, trendsFor } from "./briefTrends.js?v=__APP_VERSION__";
+import { studyFor } from "./briefStudy.js?v=__APP_VERSION__";
+
 const sections = {
   today: ["今日简报", "sunrise"],
   all: ["全部资讯", "layers"],
@@ -23,11 +26,12 @@ const brands = {
 };
 const defaults = ["模型能力", "模型价格", "API 更新"];
 let snapshot = { articles: [], sources: [], topics: [] };
+let trends = trendsFor(snapshot);
 let page = "today";
 let source = "";
 let busy = false;
 let storageKey;
-let preferences = { language: "zh", interests: defaults, saved: {}, notes: {} };
+let preferences = { language: "zh", interests: defaults, passed: {}, saved: {}, notes: {} };
 let messageTimer;
 
 const button = (text, symbol, action, style = "tool") =>
@@ -77,7 +81,7 @@ function save(changes) {
 function showDialog(title, ...content) {
   $("dialogTitle").textContent = title;
   $("dialogBody").replaceChildren(...content);
-  $("dialog").showModal();
+  if (!$("dialog").open) $("dialog").showModal();
   $("dialog").scrollTop = 0;
 }
 
@@ -267,6 +271,124 @@ function withTranslation(item) {
     snippet_zh: (current.snippet === item.snippet && current.snippet_zh) || item.snippet_zh };
 }
 
+function movement(group) {
+  const diff = group.recent.publishers.size - group.previous.publishers.size;
+  return h("span", { class: "delta " + (diff > 0 ? "up" : diff < 0 ? "down" : ""),
+    text: diff ? (diff > 0 ? "↑ " : "↓ ") + Math.abs(diff) : "持平" });
+}
+
+function trendList(groups) {
+  const list = h("div", { class: "trends" });
+  for (const g of groups) {
+    const bucket = g.recent;
+    const position = trends.ranked.indexOf(g) + 1;
+    const entry = button("", null, () => showTrend(g), "trend-entry");
+    entry.append(h("span", { class: "rank", text: String(position).padStart(2, "0") }),
+      h("span", { class: "trend-title" }, [h("strong", { text: g.name }),
+        h("small", { text: bucket.official.size + " 官方 · " + bucket.media.size + " 媒体" })]),
+      h("strong", { text: bucket.publishers.size + " 家" }), movement(g));
+    list.append(entry);
+  }
+  if (!groups.length) list.append(para(busy ? "正在核对各渠道的报道…" : "近 7 天暂无可统计的报道。"));
+  return list;
+}
+
+function allTrends() {
+  showDialog("热点榜", para("按近 7 天提到话题的官方和媒体渠道数排序。箭头表示比前 7 天增减几家。同数时优先展示增长较多、官方渠道较多的话题。"),
+    trendList(trends.ranked), para(method));
+}
+
+const method = "按原始标题与摘要中的关键词匹配。每个渠道每个话题只计一次，社区线索不计入。每源最多取 50 篇，缺稿、转载或抓取失败会影响结果。热度只代表本次样本的渠道覆盖，不代表全网浏览量。";
+
+function showTrend(g) {
+  const stamp = new Date(snapshot.as_of).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const content = [row("近 7 天 · " + g.recent.official.size + " 官方 / " + g.recent.media.size + " 媒体", g.recent.publishers.size + " 家"),
+    row("前 7 天", g.previous.publishers.size + " 家"),
+    h("section", { class: "suggestion" }, [h("b", { text: "产品启发" }), para(g.idea, "explain")]),
+    para("统计截至 " + stamp + "。" + method)];
+  for (const [label, bucket] of [["近 7 天", g.recent], ["前 7 天", g.previous]]) {
+    const groups = new Map();
+    for (const a of bucket.articles) {
+      const channel = sourceType(a) + " · " + a.source;
+      if (!groups.has(channel)) groups.set(channel, []);
+      groups.get(channel).push(a);
+    }
+    const counted = [...groups.entries()].filter(([key]) => !key.startsWith("社区"));
+    const community = [...groups.entries()].filter(([key]) => key.startsWith("社区"));
+    const details = h("details", { class: "evidence", open: bucket === g.recent || !g.recent.articles.length },
+      [h("summary", { text: label + " · " + bucket.publishers.size + " 家渠道" })]);
+    if (!counted.length) details.append(para("这段时间的样本里没有官方或媒体报道。"));
+    for (const [channel, items] of [...counted, ...community]) {
+      details.append(h("h4", { text: channel + (channel.startsWith("社区") ? "（不计入热度）" : "") }));
+      for (const a of items) {
+        const keyword = g.pattern ? (a.title + " " + a.snippet).match(g.pattern)[0] : a.hits[g.name].term;
+        const sourceLink = link(a.url, display(a, "title") + " ↗");
+        sourceLink.append(h("small", { text: (a.title.includes(keyword) ? "标题" : "摘要") + "提到「" + keyword + "」" }));
+        details.append(h("div", { class: "story" }, [
+          h("time", { text: dateText(a.published, { month: "numeric", day: "numeric" }) }),
+          sourceLink, button("解读", null, () => showGuide(a, g)),
+        ]));
+      }
+    }
+    content.push(details);
+  }
+  content.push(button("查看全部热点", "layers", allTrends, "secondary"));
+  showDialog(g.name + " · 话题热度", ...content);
+}
+
+function heat(item) {
+  const match = trends.byURL.get(item.url)?.[0];
+  if (!match) return h("span", { class: "no-heat", text: "话题热度暂无数据" });
+  const entry = button(match.name + " · 近 7 天 " + match.recent.publishers.size + " 家提及", "layers",
+    () => showTrend(match), "heat");
+  entry.title = "查看话题热度的渠道明细";
+  entry.append(icon("arrow"));
+  return entry;
+}
+
+function passed(article, guide = studyFor(article)) {
+  return preferences.passed[article.url] === guide.id;
+}
+
+function showGuide(article, group) {
+  const guide = studyFor(article);
+  const feedback = h("p", { role: "status", class: "feedback" });
+  const quiz = h("section", { class: "quiz" }, [
+    h("b", { text: "一分钟自测" }), h("p", { text: guide.question }),
+  ]);
+  const options = guide.choices.map((choice, i) => {
+    const answer = button(String.fromCharCode(65 + i) + "　" + choice, null, () => {
+      const correct = i === guide.answer;
+      for (const other of options) other.classList.remove("incorrect", "correct");
+      answer.classList.add(correct ? "correct" : "incorrect");
+      feedback.textContent = (correct ? "答对了。" : "再想想。") + guide.reason;
+      if (correct && !passed(article, guide)) {
+        save({ passed: { ...preferences.passed, [article.url]: guide.id } });
+      }
+      feedback.scrollIntoView({ block: "nearest" });
+    }, "answer");
+    return answer;
+  });
+  quiz.append(...options, feedback);
+  if (passed(article, guide)) feedback.textContent = "这道题你已经答对过，可以再练一次。";
+  const footer = h("footer", {}, [
+    group && button("返回热点", null, () => showTrend(group), "secondary"),
+    button("写知识卡", "edit", () => editNote(article), "primary"),
+  ]);
+  showDialog("读懂这条 · " + guide.name,
+    h("h3", {}, [link(article.url, display(article, "title") + " ↗")]),
+    para(article.source + " · " + sourceType(article) + " · " + dateText(article.published) + "　以下为概念解读与试验建议"),
+    ...(article.snippet ? [h("details", { class: "excerpt-toggle" }, [
+      h("summary", { text: "回看资讯摘要" }), para(display(article, "snippet")),
+    ])] : []),
+    h("div", { class: "guide" }, [
+      h("b", { text: "通俗解释" }), para(guide.simple, "explain"),
+      h("b", { text: "技术原理" }), para(guide.technical, "explain"),
+    ]),
+    h("section", { class: "suggestion" }, [h("b", { text: "产品经理视角" }), para(guide.idea, "explain")]),
+    quiz, footer);
+}
+
 function articleCard(item) {
   const note = preferences.notes[item.url];
   const bookmarked = Boolean(preferences.saved[item.url]);
@@ -279,12 +401,13 @@ function articleCard(item) {
   const topic = item.topic || Object.keys(item.hits)[0];
   const card = h("article", { class: "article" }, [
     h("div", { class: "meta" }, [
-      badge(item.source), h("strong", { text: item.source }),
-      item.official && h("span", { class: "verified" }, [icon("check"), "官方"]),
+      badge(item.source), link(item.url, item.source, "publisher"),
+      h("span", { class: item.official ? "verified" : "outlet" }, [item.official && icon("check"), sourceType(item)]),
       h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
       topic && h("span", { class: "tag", dataset: { topic }, text: topic }), bookmark,
     ]),
     h("h3", {}, [link(item.url, display(item, "title"))]),
+    page !== "notes" && heat(item),
   ]);
   if (page === "notes") {
     card.append(para(note.principle || note.scenario || note.limits, "excerpt"));
@@ -301,6 +424,8 @@ function articleCard(item) {
     }
   }
   card.append(h("div", { class: "actions" }, [original,
+    page !== "notes" && button(passed(item) ? "自测已通过" : "解读与自测", passed(item) ? "check" : "book",
+      () => showGuide(item), "study"),
     button(note ? (isComplete(note) ? "查看知识卡" : "继续写卡") : "写知识卡", note ? "book" : "edit", () => editNote(item), note ? "secondary" : "primary")]));
   return card;
 }
@@ -313,6 +438,7 @@ function learning(selected) {
   ]),
     h("div", { class: "stat" }, [h("strong", { text: done }), " / " + selected.length + " 张知识卡"]),
     h("div", { class: "progress" }, selected.map((_, i) => h("span", { class: i < done ? "done" : "" }))),
+    para("本期自测已通过 " + selected.filter(item => passed(item)).length + " / " + selected.length + " 条。"),
     para(done ? "已有 " + done + " 条更新被你写成了知识卡。" : "选一条感兴趣的更新，写下它的原理、适用场景和局限。"));
 }
 
@@ -356,6 +482,7 @@ function list({ selected } = rankBrief(snapshot, preferences.interests)) {
 
 function render() {
   navigation();
+  $("hotlist").replaceChildren(trendList(trends.ranked.slice(0, 4)));
   topics($("topics"));
   const message = coverage();
   $("coverage").textContent = message;
@@ -407,6 +534,7 @@ async function load() {
     }
     if (failures.length < data.sources.length || !snapshot.as_of) {
       snapshot = data;
+      trends = trendsFor(snapshot);
       const interests = preferences.interests.filter(name => data.topics.includes(name));
       preferences.interests = interests.length ? interests : defaults;
     }
@@ -429,6 +557,8 @@ $("original").onclick = () => save({ language: "original" });
 const today = new Date();
 $("date").textContent = dateText(today, { year: "numeric", month: "long", day: "numeric" })
   + "  ·  " + dateText(today, { weekday: "long" });
+$("allTrends").onclick = allTrends;
+$("mobileTrends").onclick = allTrends;
 $("pipeline").onclick = pipeline;
 $("refresh").onclick = load;
 $("search").oninput = () => list();

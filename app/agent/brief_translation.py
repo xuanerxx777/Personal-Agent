@@ -124,7 +124,7 @@ def translate_articles(articles):
     ]
     if not fields:
         return "ready"
-    folder = Path(os.getenv("DATA_DIR", "./data")) / "translate-en_zh-1_9"
+    folder = Path(os.getenv("BRIEF_MODEL_DIR") or os.getenv("DATA_DIR", "./data")) / "translate-en_zh-1_9"
     if not (folder / "model/model.bin").is_file():
         return "missing"
     with _lock:

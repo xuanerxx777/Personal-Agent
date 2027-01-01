@@ -44,6 +44,7 @@
         <section class="stream">
           <div class="toolbar">
             <h2 id="section"></h2>
+            <button id="mobileTrends">热点榜</button>
             <div id="language" role="group" aria-label="资讯语言">
               <button id="chinese" title="优先显示中文机器翻译">中文</button>
               <button id="original">原文</button>
@@ -56,6 +57,11 @@
           <div id="results" tabindex="-1" aria-label="文章列表"></div>
         </section>
         <aside class="rail">
+          <section class="panel hot">
+            <div class="panel-head"><h2>热点榜</h2><button id="allTrends">全部话题 <span data-icon="arrow"></span></button></div>
+            <p class="legend">近 7 天提及的渠道数 · 对比前 7 天</p>
+            <div id="hotlist"></div>
+          </section>
           <section class="panel" id="interests">
             <div class="panel-head"><h2>我的关注</h2><button id="reset">重置</button></div>
             <div id="topics"></div>
