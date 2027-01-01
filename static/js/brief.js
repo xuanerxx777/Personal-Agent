@@ -6,6 +6,9 @@ import { rankBrief, nextAction, whyRead, priceWeight } from "./briefRank.js?v=__
 import { sourceType, trendsFor } from "./briefTrends.js?v=__APP_VERSION__";
 import { studyFor } from "./briefStudy.js?v=__APP_VERSION__";
 
+import { productIdea, experimentFor } from "./briefIdeas.js?v=__APP_VERSION__";
+import { editionFrom, menuSummary, morningDue } from "./briefMorning.js?v=__APP_VERSION__";
+
 const sections = {
   today: ["今日简报", "sunrise"],
   all: ["全部资讯", "layers"],
@@ -86,6 +89,7 @@ function showDialog(title, ...content) {
 }
 
 function navigate(section, feed = "") {
+  openRows.clear();
   page = section;
   source = feed;
   $("search").value = "";
@@ -301,10 +305,11 @@ function allTrends() {
 const method = "按原始标题与摘要中的关键词匹配。每个渠道每个话题只计一次，社区线索不计入。每源最多取 50 篇，缺稿、转载或抓取失败会影响结果。热度只代表本次样本的渠道覆盖，不代表全网浏览量。";
 
 function showTrend(g) {
+  const idea = productIdea(g);
   const stamp = new Date(snapshot.as_of).toLocaleString("zh-CN", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const content = [row("近 7 天 · " + g.recent.official.size + " 官方 / " + g.recent.media.size + " 媒体", g.recent.publishers.size + " 家"),
     row("前 7 天", g.previous.publishers.size + " 家"),
-    h("section", { class: "suggestion" }, [h("b", { text: "产品启发" }), para(g.idea, "explain")]),
+    para(idea.signal, "source-change"), ideaPanel(idea),
     para("统计截至 " + stamp + "。" + method)];
   for (const [label, bucket] of [["近 7 天", g.recent], ["前 7 天", g.previous]]) {
     const groups = new Map();
@@ -352,6 +357,7 @@ function passed(article, guide = studyFor(article)) {
 
 function showGuide(article, group) {
   const guide = studyFor(article);
+  const related = group || trends.byURL.get(article.url)?.[0];
   const feedback = h("p", { role: "status", class: "feedback" });
   const quiz = h("section", { class: "quiz" }, [
     h("b", { text: "一分钟自测" }), h("p", { text: guide.question }),
@@ -386,7 +392,52 @@ function showGuide(article, group) {
       h("b", { text: "技术原理" }), para(guide.technical, "explain"),
     ]),
     h("section", { class: "suggestion" }, [h("b", { text: "产品经理视角" }), para(guide.idea, "explain")]),
+    ...(related ? [h("details", { class: "excerpt-toggle" }, [
+      h("summary", { text: related.name + " · 功能借鉴与需求假设" }), ideaPanel(productIdea(related)),
+    ])] : []),
     quiz, footer);
+}
+
+const desktop = matchMedia("(min-width: 720px)");
+const openRows = new Set();
+function updateRowControl() {
+  const total = $("results").querySelectorAll(".headline").length;
+  const expanded = total && !$("results").querySelector(".headline[aria-expanded=false]");
+  $("toggleRows").hidden = !desktop.matches || !total;
+  $("toggleRows").textContent = expanded ? "收起全部" : "展开全部";
+}
+
+function disclosure(card, item, title) {
+  const heading = button("", null, () => {
+    if (openRows.has(item.url)) openRows.delete(item.url);
+    else openRows.add(item.url);
+    syncRow();
+    updateRowControl();
+    if (card.getBoundingClientRect().bottom > innerHeight && openRows.has(item.url))
+      card.scrollIntoView({ block: "nearest" });
+  }, "headline");
+  function syncRow() {
+    const expanded = openRows.has(item.url);
+    card.classList.toggle("compact", !expanded);
+    heading.setAttribute("aria-expanded", String(expanded));
+    heading.title = (expanded ? "收起详情" : "展开详情") + " · " + title;
+  }
+  syncRow();
+  heading.append(h("span", { text: title }), icon("down"));
+  heading.onkeydown = event => {
+    const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (direction) {
+      event.preventDefault();
+      const sibling = direction > 0 ? card.nextElementSibling : card.previousElementSibling;
+      sibling?.querySelector(".headline")?.focus();
+    }
+    if (event.key === "Escape" && openRows.has(item.url)) heading.click();
+  };
+  card.onclick = event => {
+    if (event.target.closest("button,a") || window.getSelection()?.toString()) return;
+    heading.click();
+  };
+  return heading;
 }
 
 function articleCard(item) {
@@ -399,16 +450,20 @@ function articleCard(item) {
   const original = link(item.url, "阅读原文");
   original.append(icon("upRight"));
   const topic = item.topic || Object.keys(item.hits)[0];
-  const card = h("article", { class: "article" }, [
+  const title = display(item, "title");
+  const card = h("article", { class: "article" });
+  const heatEntry = page !== "notes" && heat(item);
+  card.append(
     h("div", { class: "meta" }, [
       badge(item.source), link(item.url, item.source, "publisher"),
       h("span", { class: item.official ? "verified" : "outlet" }, [item.official && icon("check"), sourceType(item)]),
       h("time", { datetime: item.published, text: dateText(item.published, { month: "short", day: "numeric" }) }),
-      topic && h("span", { class: "tag", dataset: { topic }, text: topic }), bookmark,
+      topic && h("span", { class: "tag", dataset: { topic }, text: topic }),
+      desktop.matches && heatEntry, bookmark,
     ]),
-    h("h3", {}, [link(item.url, display(item, "title"))]),
-    page !== "notes" && heat(item),
-  ]);
+    h("h3", {}, [desktop.matches ? disclosure(card, item, title) : link(item.url, title)]),
+  );
+  if (!desktop.matches && heatEntry) card.append(heatEntry);
   if (page === "notes") {
     card.append(para(note.principle || note.scenario || note.limits, "excerpt"));
   } else {
@@ -464,6 +519,7 @@ function list({ selected } = rankBrief(snapshot, preferences.interests)) {
   $("section").replaceChildren(heading);
   if (articles.length) $("section").append(h("small", { text: articles.length }));
   $("results").replaceChildren(...articles.map(articleCard));
+  updateRowControl();
   if (!articles.length) {
     const offline = !snapshot.sources.some(feed => feed.status === "ok");
     const blank = h("div", { class: "blank" });
@@ -480,7 +536,113 @@ function list({ selected } = rankBrief(snapshot, preferences.interests)) {
   learning(selected);
 }
 
+const nativeMenu = window.webkit?.messageHandlers?.wanier;
+const workerMode = nativeMenu && new URLSearchParams(location.search).get("morning");
+let morning;
+let pendingMorning;
+function readEdition() {
+  try { return JSON.parse(localStorage.getItem(storageKey + ":morning") || "null"); }
+  catch { return null; }
+}
+
+function displayEdition(edition) {
+  morning = edition;
+  const entry = $("morning");
+  entry.hidden = !edition;
+  if (edition) {
+    const time = new Date(edition.created);
+    entry.textContent = time.toDateString() === new Date().toDateString() ? "查看今日晨报" : "查看上期晨报";
+    entry.title = "生成于 " + time.toLocaleString("zh-CN");
+    nativeMenu?.postMessage({ type: "edition", ...menuSummary(edition) });
+  }
+}
+
+function publishMorning(data) {
+  if (!nativeMenu || !storageKey) return;
+  const last = readEdition();
+  const now = new Date();
+  if (workerMode !== "force" && !morningDue(last?.created, now)) {
+    if (workerMode && last) displayEdition(last);
+    return;
+  }
+  const edition = editionFrom(data, preferences.interests, now);
+  if (!edition) {
+    nativeMenu.postMessage({ type: "failed" });
+    return;
+  }
+  try {
+    localStorage.setItem(storageKey + ":morning", JSON.stringify(edition));
+    displayEdition(edition);
+  } catch {
+    nativeMenu.postMessage({ type: "failed" });
+    toast("晨报保存失败，请检查本地存储。");
+  }
+}
+
+function ideaPanel(idea) {
+  return h("section", { class: "suggestion idea-panel" }, [
+    idea.example && link(idea.example.url, "线索 · " + idea.example.source + " 提到「" +
+      idea.example.keyword + "」↗", "idea-source"),
+    h("b", {}, [icon("layers"), "值得借鉴的功能"]),
+    h("h4", { text: idea.title }), para(idea.feature, "explain"),
+    h("b", {}, [icon("search"), "用户需求变化", h("small", { text: "待验证" })]),
+    para(idea.need, "explain"), h("b", {}, [icon("target"), "怎么验证"]), para(experimentFor(idea), "explain"),
+  ]);
+}
+
+function showMorning(index = -1) {
+  if (!storageKey) {
+    pendingMorning = index;
+    return;
+  }
+  if ($("dialog").open && $("dialogBody").querySelector("form")) return toast("请先保存正在编辑的知识卡。");
+  morning = readEdition();
+  if (!morning) return toast("晨报尚未生成，可以从菜单栏手动生成。");
+  if (index >= 0 && morning.selected[index]) return showGuide(morning.selected[index]);
+  const stamp = new Date(morning.created).toLocaleString("zh-CN",
+    { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const content = [para(stamp + " 生成 · " + morning.sourceCount + " 个信息源 · 保留生成时的内容")];
+  if (morning.failed.length) content.push(para("未读取 " + morning.failed.join("、")));
+  content.push(h("h3", { text: "为你精选" }));
+  if (!morning.selected.length) content.push(para("本期没有命中关注主题，看看下方热点。"));
+  for (const article of morning.selected) {
+    const story = button("", null, () => showGuide(article), "morning-story");
+    story.append(badge(article.source), h("span", {}, [
+      h("small", { text: article.source + " · " + article.topic }),
+      h("strong", { text: display(article, "title") }), para(whyRead(article)),
+    ]), icon("arrow"));
+    content.push(story);
+  }
+  if (morning.hot.length) content.push(h("h3", { text: "热点与产品启发" }),
+    para("按近 7 天的官方和媒体渠道数排序，对比前 7 天。需求变化是待验证的假设。"));
+  for (const [i, g] of morning.hot.entries()) {
+    content.push(h("details", { class: "evidence", open: i === 0 }, [
+      h("summary", { text: g.name + " · " + g.count + " 家提及" }), para(g.signal), ideaPanel(g),
+      ...g.evidence.map(a => h("div", { class: "morning-link" }, [link(a.url, a.source + " · " + a.title + " ↗")])),
+    ]));
+  }
+  showDialog("我的晨报", ...content);
+}
+
+if (nativeMenu) {
+  window.openMorning = showMorning;
+  $("morning").onclick = () => showMorning();
+  window.addEventListener("storage", event => {
+    if (event.key === storageKey + ":morning" && !workerMode) {
+      displayEdition(readEdition());
+      if (!busy) load();
+    }
+  });
+}
+
+function updateDate() {
+  const today = new Date();
+  $("date").textContent = dateText(today, { year: "numeric", month: "long", day: "numeric" })
+    + "  ·  " + dateText(today, { weekday: "long" });
+}
+
 function render() {
+  updateDate();
   navigation();
   $("hotlist").replaceChildren(trendList(trends.ranked.slice(0, 4)));
   topics($("topics"));
@@ -525,7 +687,12 @@ async function load() {
       } catch {
         toast("无法读取浏览器存储，本次使用默认关注。");
       }
+      if (nativeMenu && !workerMode) displayEdition(readEdition());
       render();
+      if (pendingMorning !== undefined) {
+        showMorning(pendingMorning);
+        pendingMorning = undefined;
+      }
     }
     const { data } = await api.brief();
     const failures = data.sources.filter(feed => feed.status !== "ok");
@@ -539,7 +706,9 @@ async function load() {
       preferences.interests = interests.length ? interests : defaults;
     }
     else $("notice").textContent += " 当前保留上次结果。";
+    publishMorning(data);
   } catch (error) {
+    if (workerMode || morningDue(morning?.created, new Date())) nativeMenu?.postMessage({ type: "failed" });
     if (error.kind !== "session") $("notice").textContent = "读取失败，请检查连接后刷新。";
   } finally {
     busy = false;
@@ -554,13 +723,23 @@ $("find").onclick = () => {
 };
 $("chinese").onclick = () => save({ language: "zh" });
 $("original").onclick = () => save({ language: "original" });
-const today = new Date();
-$("date").textContent = dateText(today, { year: "numeric", month: "long", day: "numeric" })
-  + "  ·  " + dateText(today, { weekday: "long" });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateDate();
+});
 $("allTrends").onclick = allTrends;
 $("mobileTrends").onclick = allTrends;
 $("pipeline").onclick = pipeline;
 $("refresh").onclick = load;
+$("toggleRows").onclick = () => {
+  const expand = Boolean($("results").querySelector(".headline[aria-expanded=false]"));
+  for (const card of $("results").querySelectorAll(".article")) {
+    const url = card.querySelector(".publisher").getAttribute("href");
+    if (expand) openRows.add(url);
+    else openRows.delete(url);
+  }
+  list();
+};
+desktop.addEventListener("change", () => list());
 $("search").oninput = () => list();
 $("mobileTopics").onclick = showTopics;
 $("close").onclick = () => $("dialog").close();

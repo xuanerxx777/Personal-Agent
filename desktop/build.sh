@@ -9,7 +9,7 @@ resources="$app/Contents/Resources"
 core="$resources/BriefService/_internal"
 model=translate-en_zh-1_9
 mkdir -p "$app/Contents/MacOS" "$resources" build/AppIcon.iconset
-swiftc -swift-version 5 -O desktop/main.swift -o "$app/Contents/MacOS/AIWanier"
+swiftc -swift-version 5 -O desktop/main.swift desktop/MorningMenu.swift desktop/MorningSchedule.swift -o "$app/Contents/MacOS/AIWanier"
 swift desktop/icon.swift build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$resources/AppIcon.icns"
 sed "s/__APP_VERSION__/$(cat VERSION)/" desktop/Info.plist > "$app/Contents/Info.plist"

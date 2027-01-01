@@ -202,7 +202,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   .references { grid-column: 1; grid-row: 2 }
   .sources { grid-column: 2; grid-row: span 2 }
 }
-@media (max-width: 760px) {
+@media (max-width: 719px) {
   :root { --radius: 26px }
   .workspace { width: min(93%, 590px); padding: 18px 0 40px }
   .topbar { grid-template-columns: 1fr auto; padding: 0 4px; gap: 16px }
@@ -310,7 +310,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   #mobileTrends { display: inline-flex; font-size: 13px; color: #823e27; background: #ffffff9c; padding: 8px 12px }
   .rail .hot { display: none }
 }
-@media (max-width: 760px) {
+@media (max-width: 719px) {
   .actions { gap: 6px; font-size: 13px }
   .study, .actions button { padding: 10px 12px; gap: 5px; font-size: 13px }
   .actions svg { width: 15px; height: 15px }
@@ -327,4 +327,165 @@ footer { display: flex; flex-wrap: wrap; justify-content: end; gap: 10px; margin
   .toolbar h2 { font-size: 16px }
   #language button { min-width: 42px }
   .actions button { padding: 9px 7px }
+}
+
+#morning { font-size: 14px; padding: 7px 16px; background: #22202c; color: white; margin-left: 7px; vertical-align: top }
+#morning::before { content: "✳"; color: #ffdf98 }
+.morning-story { text-align: left; width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 13px; background: #f3f0fa; padding: 15px; border-radius: 18px; margin: 11px 0 }
+.morning-story small { color: #6a538f; font-size: 13px; display: block }
+.morning-story strong { display: block; font-size: 16px; margin: 3px 0; overflow-wrap: anywhere }
+.morning-story p { font-size: 13px; font-weight: 400; color: #5d586c; line-height: 1.6 }
+.morning-story:hover { background: #ebe4fb }
+.morning-link { margin: 9px 0; font-size: 14px; color: #554390; overflow-wrap: anywhere }
+.source-change { font-size: 14px; color: #4c4364; margin-top: 14px }
+.idea-panel { background: linear-gradient(130deg,#ffebdd,#faecfb 53%,#eeedff); padding: 20px 22px }
+.idea-panel b { display: flex; gap: 8px; align-items: center; font-size: 14px; color: #705087 }
+.idea-panel b:not(:first-child) { margin-top: 15px }
+.idea-panel small { font-weight: 500; background: #fff9; border-radius: 30px; font-size: 12px; padding: 2px 8px }
+.idea-source { display: block; color: #754c3e; font-size: 13px; overflow-wrap: anywhere }
+.idea-panel h4 { margin: 6px 0 0; font-size: 19px; color: var(--ink) }
+@media (max-width: 960px) {
+  #morning { padding: 6px 11px; font-size: 12px; margin-left: 4px }
+  .idea-panel { padding: 16px }
+}
+
+/* The desktop list prioritizes comparison. A disclosure keeps full text in place. */
+@media (min-width: 720px) {
+  :root {
+    --radius: 19px;
+    --rail-width: clamp(286px, 25vw, 334px);
+    --stack-gap: clamp(8px, 1.25vh, 13px);
+    font-size: 13px;
+  }
+  .workspace { width: min(94%, 1320px); max-width: none; padding: 13px 0 28px }
+  .brand { font-size: 21px; gap: 7px }
+  .brand svg { width: 25px; height: 25px }
+  .topbar { padding: 0 3px }
+  #nav { padding: 3px; gap: 2px }
+  #nav button { min-height: 31px; padding: 0 16px; font-size: 13px; gap: 6px }
+  #nav svg { width: 14px; height: 14px }
+  .utilities { gap: 7px }
+  .utilities button, .chat-link, #mobileTopics { width: 34px; height: 34px }
+  .utilities svg { width: 16px; height: 16px }
+  .chat-link { width: auto; padding: 0 13px; font-size: 13px }
+  .masthead { padding: 6px 0 7px 6px; min-height: 0; gap: 18px }
+  .heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px }
+  .dateline, #morning { font-size: 12px; gap: 6px; padding: 4px 11px; line-height: 18px; margin: 0 }
+  .dateline svg { width: 14px; height: 14px }
+  h1 { order: -1; margin: 0; font-size: clamp(28px, 4vh, 36px); font-weight: 750; letter-spacing: -.04em }
+  #intro { width: 100%; font-size: 13px; line-height: 1.55 }
+  .friends { width: min(var(--rail-width), clamp(188px, 31vh, 310px)); margin-right: max(0px, (var(--rail-width) - 31vh) / 2) }
+  .friends i:first-of-type { width: 16px }
+  .friends i:nth-of-type(2) { width: 9px }
+  .friends i:last-child { width: 20px }
+  .columns { grid-template-columns: minmax(0, 1fr) var(--rail-width); gap: 18px }
+  .toolbar { gap: 10px; margin: 0 3px 9px }
+  .toolbar h2 { gap: 7px; font-size: 16px; font-weight: 680 }
+  #section small { padding: 1px 7px; font-size: 12px }
+  #toggleRows { margin-left: auto; line-height: 1.5; padding: 5px 9px; color: #443951; font-size: 12px }
+  #toggleRows:hover { background: #ffffff90 }
+  #language { padding: 2px; margin: 0; gap: 1px }
+  #language button { font-size: 12px; height: 25px; min-width: 47px }
+  #mobileTopics { width: 30px; height: 30px }
+  #mobileTopics svg { width: 15px }
+  .search { padding: 7px 13px; border-radius: 12px; gap: 8px; margin-bottom: 9px }
+  .search input { padding: 0 }
+  #notice:not(:empty), #translationStatus:not(:empty) { font-size: 12px; padding: 7px 13px; margin-bottom: 9px }
+  #results, .rail { gap: var(--stack-gap) }
+  .article, .panel { border-radius: var(--radius); box-shadow: 0 3px 14px #69488708 }
+  .article { padding: clamp(10px, calc(3.2vh - 11px), 19px) 18px; background: #ffffffdf; cursor: pointer }
+  .article:hover, .article:focus-within { background: #fffffff7; box-shadow: 0 4px 15px #4e307d10 }
+  .article .meta { font-size: 12px; gap: 8px; padding-right: 33px; min-height: 22px; flex-wrap: nowrap }
+  .article .badge { width: 22px; height: 22px; font-size: 10px; flex-shrink: 0 }
+  .meta .publisher { font-size: 13px; font-weight: 610; white-space: nowrap }
+  .verified, .tag, .outlet { font-size: 11px; line-height: 16px; white-space: nowrap }
+  .verified svg { width: 13px; height: 13px }
+  .meta time { padding-left: 8px }
+  .tag { padding: 2px 8px }
+  .heat, .no-heat { margin: 0 0 0 auto; font-size: 12px; line-height: 1.5; white-space: nowrap; gap: 5px }
+  .heat svg { width: 13px; height: 13px }
+  .bookmark { top: clamp(6px, calc(3.2vh - 15px), 15px); right: 11px; width: 30px; height: 30px; background: none; color: #655f73 }
+  .bookmark svg { width: 16px; height: 16px }
+  .bookmark:hover { background: #ede8f8; box-shadow: none; transform: none }
+  .article h3 { margin: 6px 0 3px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; line-height: 1.42 }
+  .headline { font: inherit; color: inherit; letter-spacing: inherit; text-align: left; border-radius: 5px; width: 100%; justify-content: space-between; gap: 14px }
+  .headline:active:not(:disabled) { transform: none }
+  .headline svg { color: #736d7d; width: 17px; height: 17px; transform: rotate(180deg) }
+  .compact .headline svg { transform: none }
+  .excerpt { color: #575562; font-size: 13px; line-height: 1.55 }
+  .compact :is(.headline span, .excerpt) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0 }
+  .compact :is(.tips, .actions, .help) { display: none }
+  .article:not(.compact) { cursor: default; background: #fffffff2 }
+  .tips { margin-top: 12px; padding: 12px 15px; gap: 6px; border-radius: 13px }
+  .tips p { grid-template-columns: 78px 1fr; font-size: 13px; gap: 8px }
+  .tips b { gap: 6px }
+  .tips svg { width: 15px; height: 15px; margin-top: 3px }
+  .actions { margin-top: 12px; gap: 8px }
+  .actions button { font-size: 13px; padding: 7px 13px; line-height: 1.45 }
+  .actions svg { width: 14px; height: 14px }
+  .panel { padding: 17px 18px }
+  .panel h2 { font-size: 16px; font-weight: 660 }
+  .panel-head button, .legend { font-size: 12px }
+  .legend { margin-top: 3px }
+  .panel-head svg { width: 16px; height: 16px }
+  .hot .trends { margin: 9px -6px -5px }
+  .hot .trend-entry { padding: 5px 6px; font-size: 13px; gap: 9px; border-radius: 11px }
+  .hot .trend-title { font-size: 14px; line-height: 1.45 }
+  .hot .trend-title small { font-size: 11px }
+  .hot .rank { padding: 4px 6px; border-radius: 8px; font-size: 12px }
+  .hot .delta { font-size: 12px }
+  #topics { margin-top: 12px; gap: 7px }
+  #topics .topic { font-size: 12px; padding: 5px 9px; gap: 4px; line-height: 18px }
+  #topics svg { width: 13px; height: 13px }
+  .stat { margin-top: 8px }
+  .stat strong { font-size: 24px }
+  .progress { margin-top: 8px; gap: 5px }
+  .progress span { height: 6px }
+  .panel .help { font-size: 12px; margin-top: 8px; line-height: 1.55 }
+  #feeds { margin-top: 10px }
+  .source, .source small, .references div { font-size: 13px }
+  .source { padding: 4px 8px }
+  .source .badge { width: 23px; height: 23px; font-size: 10px }
+  .references div { margin-top: 9px }
+  .morning-story { margin: 8px 0; padding: 11px 14px; border-radius: 14px }
+  .morning-story strong { font-size: 15px; line-height: 1.42 }
+  .morning-story small, .morning-story p { font-size: 12px }
+  dialog { padding: 24px 26px; font-size: 14px }
+  .dialog-head { margin-bottom: 16px }
+  .dialog-head h2 { font-size: 20px }
+  .explain, .help { font-size: 14px; line-height: 1.62 }
+}
+@media (min-width: 720px) and (max-width: 1169px) {
+  .article .meta { gap: 6px }
+  .heat svg { display: none }
+  .chat-link { padding: 0; width: 34px }
+}
+@media (min-width: 720px) and (max-width: 960px) {
+  #nav button { padding: 0 11px }
+  .friends { width: min(27vw,235px); margin-right: 0 }
+  .heading { gap: 6px 8px }
+  h1 { font-size: 27px }
+}
+@media (min-width: 720px) and (max-height: 735px) {
+  .workspace { padding-top: 9px }
+  .masthead { padding-block: 6px }
+  .friends { width: min(26vh,185px) }
+  .article { padding-block: 9px }
+  .bookmark { top: 5px }
+  .article h3 { margin: 4px 0 2px }
+  #results { gap: 7px }
+}
+@media (min-width: 720px) and (max-height: 590px) {
+  .masthead { padding-block: 8px }
+  main:has(#searchBox:not([hidden])) .masthead { display: none }
+  main:has(#searchBox:not([hidden])) .columns { margin-top: 5px }
+  .toolbar { margin-bottom: 6px }
+  .search { padding-block: 5px; margin-bottom: 6px }
+  #mobileTrends { padding-block: 5px }
+  .friends, .dateline { display: none }
+  h1 { font-size: 22px }
+  .heading { gap: 5px 12px }
+  #intro { margin-left: auto; width: auto; font-size: 12px }
+  .article { padding-block: 6px }
+  .bookmark { top: 2px }
 }

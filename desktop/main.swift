@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var quitting = false
     private var ready = false
     private let output = Pipe()
+    private var pendingEdition: Int?
+    private lazy var morning = MorningMenu(token: token) { [weak self] index in
+        self?.present(edition: index)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMenu()
@@ -25,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         window.center()
         window.setFrameAutosaveName("BriefWindow")
         let configuration = WKWebViewConfiguration()
+        morning.configure(configuration)
         view = WKWebView(frame: rect, configuration: configuration)
         view.navigationDelegate = self
         window.contentView = view
@@ -81,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func openHome() {
         guard !quitting && backend.isRunning else { return }
         ready = true
+        morning.start()
         var request = URLRequest(url: home)
         request.setValue(token, forHTTPHeaderField: "X-Brief-Launch")
         view.load(request)
@@ -159,7 +165,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         view.evaluateJavaScript("if(!document.querySelector('dialog[open]'))document.querySelector('\(selector)')?.click()")
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    private func present(edition: Int? = nil) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        guard let index = edition, ready else { return }
+        if view.url?.path == home.path {
+            view.evaluateJavaScript("window.openMorning?.(\(index))")
+        } else {
+            pendingEdition = index
+            openHome()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if let index = pendingEdition, webView.url?.path == home.path {
+            pendingEdition = nil
+            webView.evaluateJavaScript("window.openMorning?.(\(index))")
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        present()
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
         if backend.isRunning { backend.terminate() }
